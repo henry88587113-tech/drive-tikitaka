@@ -4,7 +4,8 @@
 로그인·게임·메뉴·광고 없이 **언어 전환 2개 + 초대형 버튼 1개 + 큰 자막**이 전부입니다. 외부 비용 ₩0.
 
 - **라이브**: https://henry88587113-tech.github.io/drive-tikitaka/
-- **앱 설치**: Android Chrome에서 주소를 열고 `⋮ → 홈 화면에 추가 / 앱 설치` (PWA · 오프라인 앱 셸 캐시)
+- **앱 설치**: 화면 오른쪽 위 **`📲 앱 설치`** 버튼 1탭 → Android Chrome이면 바로 설치 팝업, 그 밖의 브라우저에서는 2줄 안내 + `주소 복사` 버튼 (이미 앱으로 실행 중이면 버튼 자동 숨김)
+- **하단 브랜드**: `말문클릭 한국어교육 · 영고 영어교육` (EN: `MalmoonClick Korean · YoungGo English`)
 
 ## 사용법
 1. `🇰🇷 한국어` 또는 `🇺🇸 English` 선택 (대화 언어 = AI 대화 + 성우 목소리 + 자막 언어)
@@ -22,7 +23,8 @@
 - **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `+0%` / `-15%`)
 - **음성 인식**: 브라우저 `SpeechRecognition`(`ko-KR` / `en-US`, continuous + interim)
 - **폴백**: 성우 서버가 실패하면 브라우저 내장 `speechSynthesis`로 자동 전환 — 절대 침묵 멈춤 없음
-- **PWA**: `manifest.json` · `sw.js`(앱 셸 캐시) · `icon-192/512.png` · `icon-maskable-512.png`
+- **PWA**: `manifest.json` · `sw.js`(앱 셸 캐시 v3) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
+- **방문·설치 카운터** (`beacon.js`, playon-academy Firestore REST · Firebase SDK 없음): `site_visits/drive_tikitaka` · `live_activity`(visit · start_click · install_click · leave) · `app_installs` + `app_stats/drive_tikitaka`(appinstalled · standalone) · `?from=` 유입 꼬리표. QA 봇·자동화·`?me=1` 제외.
 
 ## 한계
 - 웹앱(PWA)이라 화면이 꺼지면 마이크가 멈출 수 있습니다 → 거치대 + 화면 켜짐 상태(Wake Lock)로 사용하세요. 차량 내비(Android Auto) 직접 연동은 네이티브 앱이 필요합니다.

@@ -29,6 +29,21 @@
       docTitle: '운전 티키타카',
       stop: '정지',
       speedAria: '말하기 속도 바꾸기',
+      install: '앱 설치',
+      installAria: '앱 설치하기',
+      installTitle: '앱으로 설치하기',
+      installLead: '자동 설치 창이 안 뜨는 브라우저예요. 아래 순서대로 10초면 끝!',
+      installInApp: '지금은 카톡 같은 앱 안의 브라우저예요. ⋮ 에서 “다른 브라우저로 열기”를 먼저 눌러 주세요.',
+      installAndroid: ['Chrome으로 열기 → 주소창 옆 ⋮ 메뉴', '앱 설치 (또는 홈 화면에 추가) 누르기'],
+      installIos: ['Safari로 열기 → 아래 공유 버튼 누르기', '홈 화면에 추가 누르기'],
+      copyAddr: '주소 복사',
+      copied: '복사했어요 ✓',
+      copyFail: '주소를 길게 눌러 복사해 주세요',
+      close: '닫기',
+      installedDone: '앱 설치가 끝났어요! 홈 화면에서 열어 보세요.',
+      brandKoName: '말문클릭', brandKoSub: '한국어교육',
+      brandEnName: '영고', brandEnSub: '영어교육',
+      brandAria: '말문클릭 한국어교육 · 영고 영어교육',
       whoMe: '🎙️ 내가 한 말',
       whoAi: '🗣️ AI',
       idleHint: '시작을 누르고 편하게 이야기하세요',
@@ -49,6 +64,21 @@
       docTitle: 'Drive Tiki-Taka',
       stop: 'Stop',
       speedAria: 'Speaking speed',
+      install: 'Install',
+      installAria: 'Install app',
+      installTitle: 'Install the app',
+      installLead: 'This browser won’t show the automatic install window. Two quick steps:',
+      installInApp: 'You’re in an in-app browser (like KakaoTalk). First tap ⋮ and choose “Open in another browser”.',
+      installAndroid: ['Open in Chrome → tap the ⋮ menu', 'Tap Install app (or Add to Home screen)'],
+      installIos: ['Open in Safari → tap the Share button', 'Tap Add to Home Screen'],
+      copyAddr: 'Copy link',
+      copied: 'Copied ✓',
+      copyFail: 'Press and hold the link to copy it',
+      close: 'Close',
+      installedDone: 'App installed! Open it from your home screen.',
+      brandKoName: 'MalmoonClick', brandKoSub: 'Korean',
+      brandEnName: 'YoungGo', brandEnSub: 'English',
+      brandAria: 'MalmoonClick Korean · YoungGo English',
       whoMe: '🎙️ You',
       whoAi: '🗣️ AI',
       idleHint: 'Tap start and just talk — no need to look at the screen',
@@ -105,6 +135,21 @@
   const stopLbl = $('stopLbl');
   const speedBtn = $('speedBtn');
   const langBtns = Array.from(document.querySelectorAll('.lang'));
+  const installBtn = $('installBtn');
+  const installLbl = $('installLbl');
+  const installSheet = $('installSheet');
+  const sheetTitle = $('sheetTitle');
+  const sheetLead = $('sheetLead');
+  const sheetStep1 = $('sheetStep1');
+  const sheetStep2 = $('sheetStep2');
+  const sheetAddr = $('sheetAddr');
+  const copyAddrBtn = $('copyAddrBtn');
+  const sheetCloseBtn = $('sheetCloseBtn');
+  const brandBar = $('brandBar');
+  const brandKoName = $('brandKoName');
+  const brandKoSub = $('brandKoSub');
+  const brandEnName = $('brandEnName');
+  const brandEnSub = $('brandEnSub');
 
   /* ───────────────────────── 상태 ───────────────────────── */
   let lang = loadLang();
@@ -147,6 +192,13 @@
   // 화면 꺼짐 방지
   let wakeLock = null;
   let wakeState = 'off';
+
+  // 앱 설치
+  let deferredPrompt = null;
+  let installed = false;
+  let sheetOpen = false;
+  let copyState = 'idle';        // idle | ok | fail
+  let copyTimer = 0;
 
   const T = () => UI[lang];
 
@@ -203,6 +255,14 @@
     stopBtn.setAttribute('aria-label', t.stop);
     speedBtn.textContent = rate === 1 ? '1.0x' : '0.85x';
     speedBtn.setAttribute('aria-label', t.speedAria);
+    installLbl.textContent = t.install;
+    installBtn.setAttribute('aria-label', t.installAria);
+    brandKoName.textContent = t.brandKoName;
+    brandKoSub.textContent = t.brandKoSub;
+    brandEnName.textContent = t.brandEnName;
+    brandEnSub.textContent = t.brandEnSub;
+    brandBar.setAttribute('aria-label', t.brandAria);
+    if (sheetOpen) renderSheet();
     renderSubtitle();
     renderNotice();
   }
@@ -775,6 +835,7 @@
 
   function startSession() {
     if (state !== 'idle') return;
+    beacon('start_click');
     sessionId += 1;
     const sid = sessionId;
     epoch += 1;
@@ -864,6 +925,117 @@
     if (state === 'listening' && !rec && !recRestartTimer) scheduleRecRestart(sessionId, epoch, 200);
   }
 
+  /* ───────────────────────── 1탭 앱 설치 (PWA) ───────────────────────── */
+  function beacon(event) {
+    try {
+      if (window.DriveBeacon && typeof window.DriveBeacon.track === 'function') window.DriveBeacon.track(event);
+    } catch (e) { /* noop */ }
+  }
+  function isStandaloneMode() {
+    try {
+      return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) ||
+        navigator.standalone === true;
+    } catch (e) { return false; }
+  }
+  function isIOS() {
+    try {
+      const ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    } catch (e) { return false; }
+  }
+  function isInAppBrowser() {
+    try { return /KAKAOTALK|NAVER|DaumApps|Instagram|FBAN|FBAV|Line\/|Whale|inapp/i.test(navigator.userAgent || ''); } catch (e) { return false; }
+  }
+  function updateInstallBtn() {
+    installBtn.hidden = !!(installed || isStandaloneMode());
+  }
+  function renderSheet() {
+    const t = T();
+    const steps = isIOS() ? t.installIos : t.installAndroid;
+    sheetTitle.textContent = t.installTitle;
+    sheetLead.textContent = isInAppBrowser() ? t.installInApp : t.installLead;
+    sheetStep1.textContent = steps[0];
+    sheetStep2.textContent = steps[1];
+    sheetAddr.textContent = location.href;
+    copyAddrBtn.textContent = copyState === 'ok' ? t.copied : copyState === 'fail' ? t.copyFail : t.copyAddr;
+    sheetCloseBtn.textContent = t.close;
+  }
+  function openSheet() {
+    if (sheetOpen) return;
+    sheetOpen = true;
+    copyState = 'idle';
+    renderSheet();
+    installSheet.hidden = false;
+    try { sheetCloseBtn.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+  }
+  function closeSheet() {
+    if (!sheetOpen) return;
+    sheetOpen = false;
+    installSheet.hidden = true;
+    clearTimeout(copyTimer); copyTimer = 0; copyState = 'idle';
+    try { installBtn.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+  }
+  function handleInstallClick() {
+    beacon('install_click');
+    if (deferredPrompt) {
+      const ev = deferredPrompt;
+      deferredPrompt = null;
+      try {
+        const choice = ev.userChoice;
+        const p = ev.prompt();
+        const settle = (c) => {
+          if (c && c.outcome === 'accepted') {
+            installed = true;
+            updateInstallBtn();
+          }
+        };
+        if (p && typeof p.then === 'function') p.then(() => choice).then(settle).catch(() => {});
+        else if (choice && typeof choice.then === 'function') choice.then(settle).catch(() => {});
+        return;
+      } catch (e) {
+        openSheet();
+        return;
+      }
+    }
+    openSheet();
+  }
+  async function copyAddress() {
+    const url = location.href;
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      }
+    } catch (e) { ok = false; }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, url.length);
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) { ok = false; }
+    }
+    copyState = ok ? 'ok' : 'fail';
+    renderSheet();
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copyTimer = 0;
+      if (sheetOpen) { copyState = 'idle'; renderSheet(); }
+    }, 2000);
+    return ok;
+  }
+
   /* ───────────────────────── PWA ───────────────────────── */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
@@ -877,6 +1049,28 @@
   bigBtn.addEventListener('click', handleBigClick);
   stopBtn.addEventListener('click', () => { stopSession(); });
   speedBtn.addEventListener('click', toggleSpeed);
+  installBtn.addEventListener('click', handleInstallClick);
+  copyAddrBtn.addEventListener('click', () => { copyAddress(); });
+  sheetCloseBtn.addEventListener('click', closeSheet);
+  installSheet.addEventListener('click', (e) => { if (e.target === installSheet) closeSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    updateInstallBtn();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    installed = true;
+    closeSheet();
+    updateInstallBtn();
+    setNotice(T().installedDone);
+  });
+  try {
+    const mq = window.matchMedia('(display-mode: standalone)');
+    if (mq.addEventListener) mq.addEventListener('change', updateInstallBtn);
+    else if (mq.addListener) mq.addListener(updateInstallBtn);
+  } catch (e) { /* noop */ }
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
   window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
@@ -903,9 +1097,22 @@
         submitting,
       };
     },
+    getInstallState() {
+      return {
+        hidden: installBtn.hidden,
+        hasPrompt: !!deferredPrompt,
+        standalone: isStandaloneMode(),
+        sheetOpen,
+        copyState,
+        href: location.href,
+        installLabel: installLbl.textContent,
+        btnHeight: Math.round(installBtn.getBoundingClientRect().height),
+      };
+    },
   };
 
   /* ───────────────────────── 시작 ───────────────────────── */
   render();
+  updateInstallBtn();
   registerServiceWorker();
 })();
