@@ -5,7 +5,7 @@
 
 - **라이브**: https://henry88587113-tech.github.io/drive-tikitaka/
 - **앱 설치**: 화면 오른쪽 위 **`📲 앱 설치`** 버튼 1탭 → Android Chrome이면 바로 설치 팝업, 그 밖의 브라우저에서는 2줄 안내 + `주소 복사` 버튼 (이미 앱으로 실행 중이면 버튼 자동 숨김)
-- **하단 브랜드**: `말문클릭 한국어교육 · 영고 영어교육` (EN: `MalmoonClick Korean · YoungGo English`)
+- **하단 브랜드**: `말문클릭 한국어교육 · 영고 영어교육` — 탭하면 각 사이트가 **새 창**으로 열림 (`?from=drive_tikitaka`) · EN: `MalmoonClick Korean · YoungGo English`
 
 ## 사용법
 1. `🇰🇷 한국어` 또는 `🇺🇸 English` 선택 (대화 언어 = AI 대화 + 성우 목소리 + 자막 언어)
@@ -13,17 +13,18 @@
    - AI 짧은 첫 인사 → 자동으로 마이크 ON (`👂 듣는 중…`)
    - 말이 멈추고 **1.5초** 지나면 자동 전송 (`💭 …`)
    - 무료 AI가 짧은 구어체 대답(1~2문장) → 성우 음성 재생 (`🗣️ 말하는 중`)
+   - **말로 바로 교정**: 문법·조사·어순·단어를 틀리게 말하면 `자연스럽게는 '어제 갔어요'라고 해요! 거기서 뭐 했어요?`처럼 한 번만 짧게 고쳐 주고 이어서 대화 (EN: `Better way: 'I went yesterday.' Nice! What did you eat?`)
    - 끝나면 자동으로 다시 마이크 ON → **무한 티키타카 루프**
 3. **끼어들기**: `🗣️ 말하는 중`일 때 큰 버튼을 탭하면 즉시 멈추고 바로 듣습니다.
-4. **`⏹ 정지`**: 세션 종료. **`1.0x / 0.85x`**: 말하기 속도 토글.
+4. **`⏹ 정지`**: 세션 종료. **`0.8x / 1.0x / 0.75x`**: 말하기 속도 순환(기본 **0.8x**, 선택은 기기에 기억).
 5. 실행 중에는 **Screen Wake Lock**으로 화면이 꺼지지 않습니다(거치대에 올려 두고 사용).
 
 ## 동작 구조 (₩0)
 - **AI 대화**: `POST https://younggo-voice-api.vercel.app/api/tutor` (무료 트랙: Groq `gpt-oss-120b` → `gpt-oss-20b` → Gemini 무료)
-- **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `+0%` / `-15%`)
+- **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `-20%`(0.8x) / `+0%`(1.0x) / `-25%`(0.75x))
 - **음성 인식**: 브라우저 `SpeechRecognition`(`ko-KR` / `en-US`, continuous + interim)
 - **폴백**: 성우 서버가 실패하면 브라우저 내장 `speechSynthesis`로 자동 전환 — 절대 침묵 멈춤 없음
-- **PWA**: `manifest.json` · `sw.js`(앱 셸 캐시 v3) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
+- **PWA**: `manifest.json` · `sw.js`(앱 셸 캐시 v4) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
 - **방문·설치 카운터** (`beacon.js`, playon-academy Firestore REST · Firebase SDK 없음): `site_visits/drive_tikitaka` · `live_activity`(visit · start_click · install_click · leave) · `app_installs` + `app_stats/drive_tikitaka`(appinstalled · standalone) · `?from=` 유입 꼬리표. QA 봇·자동화·`?me=1` 제외.
 
 ## 한계

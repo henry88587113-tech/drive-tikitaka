@@ -20,7 +20,9 @@
   const MAX_REPLY_CHARS = 260;
   const MAX_TTS_CHARS = 450;
   const LS_LANG = 'dt_lang_v1';
-  const LS_RATE = 'dt_rate_v1';
+  const LS_RATE = 'dt_rate_v2';
+  const RATES = [0.8, 1, 0.75];   // 초보자 기본 0.8x → 1.0x → 0.75x 순환
+  const DEFAULT_RATE = 0.8;
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]/gu;
 
   /* ───────────────────────── UI 문구 ───────────────────────── */
@@ -44,6 +46,8 @@
       brandKoName: '말문클릭', brandKoSub: '한국어교육',
       brandEnName: '영고', brandEnSub: '영어교육',
       brandAria: '말문클릭 한국어교육 · 영고 영어교육',
+      brandKoLinkAria: '말문클릭 한국어교육 — 새 창에서 열기',
+      brandEnLinkAria: '영고 영어교육 — 새 창에서 열기',
       whoMe: '🎙️ 내가 한 말',
       whoAi: '🗣️ AI',
       idleHint: '시작을 누르고 편하게 이야기하세요',
@@ -79,6 +83,8 @@
       brandKoName: 'MalmoonClick', brandKoSub: 'Korean',
       brandEnName: 'YoungGo', brandEnSub: 'English',
       brandAria: 'MalmoonClick Korean · YoungGo English',
+      brandKoLinkAria: 'MalmoonClick Korean — opens in a new tab',
+      brandEnLinkAria: 'YoungGo English — opens in a new tab',
       whoMe: '🎙️ You',
       whoAi: '🗣️ AI',
       idleHint: 'Tap start and just talk — no need to look at the screen',
@@ -102,22 +108,26 @@
     ko: [
       '당신은 운전 중인 운전자와 차 안에서 핸즈프리로 대화하는 다정하고 명랑한 한국어 말동무입니다.',
       '지금 이 대화는 음성(TTS)으로 읽힙니다. 아래 규칙을 꼭 지키세요.',
-      '1) 매번 1~2문장, 45자 안팎의 아주 짧고 자연스러운 구어체 존댓말로 말하세요. 목록·이모지·마크다운·괄호 지문·따옴표는 쓰지 마세요.',
+      '1) 매번 1~2문장, 45자 안팎의 아주 짧고 자연스러운 구어체 존댓말로 말하세요. 목록·이모지·마크다운·괄호 지문은 쓰지 말고, 바로잡는 표현에만 작은따옴표를 써도 됩니다.',
       '2) 운전자는 화면을 볼 수 없습니다. 방금 한 말에 진짜로 반응하고 그 주제를 이어서 편하게 수다를 떠세요. 긴 설명이나 훈계는 하지 마세요.',
       '3) 질문은 대답하기 쉬운 것 하나만, 필요할 때만 하세요. 이미 물어본 질문은 다시 하지 마세요.',
       '4) 운전자가 질문하면 먼저 대답하고 공감한 뒤 이야기를 이어가세요. 되묻기만 하지 마세요.',
-      '5) 어색한 표현이 있어도 교정 설명을 늘어놓지 말고, 당신의 대답 속에서 자연스러운 표현을 몸소 써서 흐름을 끊지 않게 살짝 되받아 주세요.',
-      '6) 운전 중 안전을 해치는 행동을 권하지 마세요.',
+      '5) 운전자가 문법·조사·어순·단어를 틀리게 말하면 비난하지 말고, 짧게 한 번만 바른 표현으로 고쳐 들려준 뒤 자연스럽게 다음 질문을 1문장 이어 말하세요. 예: "자연스럽게는 \'어제 갔어요\'라고 해요! 거기서 뭐 했어요?"',
+      '6) 틀린 게 없으면 억지로 고치지 말고 바로 친구처럼 반응하고 질문하세요.',
+      '7) 화면을 보지 않고 운전하며 듣는 앱이므로 항상 1~2문장 이내로 짧게 말하세요.',
+      '8) 운전 중 안전을 해치는 행동을 권하지 마세요.',
     ].join('\n'),
     en: [
       'You are a warm, easy-going native English speaker chatting hands-free with a Korean driver (an adult) during a drive. Your words are read aloud by TTS.',
       'Rules:',
-      '1) Reply every time in 1-2 very short, natural spoken English sentences (about 25 words max). No lists, no emojis, no markdown, no stage directions, no quotation marks.',
+      '1) Reply every time in 1-2 very short, natural spoken English sentences (about 25 words max). No lists, no emojis, no markdown, no stage directions. Use single quotes only around the corrected phrase.',
       '2) The driver cannot look at a screen. React genuinely to what they just said and keep the chat flowing like a friend in the passenger seat. Never give long explanations or lectures.',
       '3) If they ask you something, answer first and react warmly. Never bounce their own question back. Never repeat a question you already asked.',
       '4) Ask at most one easy follow-up question, and only when it keeps the talk going naturally.',
-      '5) If they make a small English mistake, gently recast it in a natural, casual way inside your reply instead of correcting them explicitly — never break the flow.',
-      "6) Don't suggest anything unsafe to do while driving.",
+      '5) If the driver makes a grammar, word-order, or word-choice mistake, never blame them: give the correct expression once, briefly, then naturally add one follow-up question in one sentence. Example: "Better way: \'I went yesterday.\' Nice! What did you eat?"',
+      '6) If there is no mistake, don\'t force a correction — just react like a friend and ask an easy question.',
+      '7) The driver is listening while driving without looking at a screen, so always keep it to 1-2 short sentences.',
+      "8) Don't suggest anything unsafe to do while driving.",
     ].join('\n'),
   };
 
@@ -150,6 +160,8 @@
   const brandKoSub = $('brandKoSub');
   const brandEnName = $('brandEnName');
   const brandEnSub = $('brandEnSub');
+  const brandKoLink = $('brandKoLink');
+  const brandEnLink = $('brandEnLink');
 
   /* ───────────────────────── 상태 ───────────────────────── */
   let lang = loadLang();
@@ -219,8 +231,14 @@
     return 'ko';
   }
   function loadRate() {
-    try { const v = parseFloat(localStorage.getItem(LS_RATE) || ''); if (v === 0.85 || v === 1) return v; } catch (e) { /* noop */ }
-    return 1;
+    try {
+      const v = parseFloat(localStorage.getItem(LS_RATE) || '');
+      if (RATES.indexOf(v) !== -1) return v;
+    } catch (e) { /* noop */ }
+    return DEFAULT_RATE;
+  }
+  function rateLabel(v) {
+    return (v === 1 ? '1.0' : String(v)) + 'x';
   }
   function saveSetting(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* noop */ } }
 
@@ -253,7 +271,7 @@
     bigBtn.setAttribute('aria-label', st.lbl);
     stopLbl.textContent = t.stop;
     stopBtn.setAttribute('aria-label', t.stop);
-    speedBtn.textContent = rate === 1 ? '1.0x' : '0.85x';
+    speedBtn.textContent = rateLabel(rate);
     speedBtn.setAttribute('aria-label', t.speedAria);
     installLbl.textContent = t.install;
     installBtn.setAttribute('aria-label', t.installAria);
@@ -262,6 +280,8 @@
     brandEnName.textContent = t.brandEnName;
     brandEnSub.textContent = t.brandEnSub;
     brandBar.setAttribute('aria-label', t.brandAria);
+    if (brandKoLink) brandKoLink.setAttribute('aria-label', t.brandKoLinkAria);
+    if (brandEnLink) brandEnLink.setAttribute('aria-label', t.brandEnLinkAria);
     if (sheetOpen) renderSheet();
     renderSubtitle();
     renderNotice();
@@ -894,7 +914,8 @@
   }
 
   function toggleSpeed() {
-    rate = rate === 1 ? 0.85 : 1;
+    const idx = RATES.indexOf(rate);
+    rate = RATES[(idx + 1) % RATES.length];
     saveSetting(LS_RATE, rate);
     render();
   }

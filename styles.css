@@ -269,12 +269,31 @@ button{font-family:inherit}
   line-height:1;
 }
 .brand-item{display:inline-flex; align-items:center; gap:4px; white-space:nowrap}
+.brand-link{
+  min-height:40px;
+  padding:0 8px;
+  margin:0 -2px;
+  border-radius:10px;
+  color:inherit;
+  text-decoration:none;
+  cursor:pointer;
+  transition:background .15s ease;
+}
+.brand-link:active{background:rgba(255,255,255,.10)}
+.brand-link:focus-visible{outline:3px solid #9fc2ff; outline-offset:2px}
+.brand-link .brand-name,.brand-link .brand-sub{
+  text-decoration:underline;
+  text-decoration-thickness:1px;
+  text-underline-offset:3px;
+  text-decoration-color:rgba(159,176,214,.42);
+}
 .brand-mark{width:18px; height:18px; flex:0 0 auto; display:block; border-radius:5px}
 .brand-name{color:#dfe8ff; font-weight:900; font-size:12.5px}
 .brand-sub{color:#8fa1ca; font-weight:700; font-size:11px; margin-left:1px}
 .brand-dot{opacity:.45}
 @media (max-width:360px){
   .brand{gap:6px 8px; font-size:11px}
+  .brand-link{padding:0 5px}
   .brand-name{font-size:11.5px}
   .brand-sub{font-size:10px}
   .brand-mark{width:16px; height:16px}
