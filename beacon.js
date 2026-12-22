@@ -43,6 +43,7 @@
 
   let tokenCache = null;
   let tokenExpiry = 0;
+  let tokenPromise = null;
   let memoryDeviceId = '';
   let inFlightVisit = null;
   let inFlightInstall = null;
@@ -175,28 +176,32 @@
   /* ── Firestore REST ── */
   async function getIdToken() {
     if (tokenCache && Date.now() < tokenExpiry) return tokenCache;
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null');
-      if (saved && saved.token && Date.now() < saved.exp) {
-        tokenCache = saved.token; tokenExpiry = saved.exp; return tokenCache;
-      }
-    } catch (e) { /* 무시 */ }
-    try {
-      const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB.apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ returnSecureToken: true }),
-      });
-      if (!res.ok) return '';
-      const json = await res.json().catch(() => ({}));
-      const token = json.idToken || '';
-      if (token) {
-        tokenCache = token;
-        tokenExpiry = Date.now() + 50 * 60 * 1000;
-        try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token, exp: tokenExpiry })); } catch (e) { /* 무시 */ }
-      }
-      return token;
-    } catch (e) { return ''; }
+    if (tokenPromise) return tokenPromise; // 동시에 여러 비콘이 불러도 익명 세션은 1번만 만든다
+    tokenPromise = (async () => {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null');
+        if (saved && saved.token && Date.now() < saved.exp) {
+          tokenCache = saved.token; tokenExpiry = saved.exp; return tokenCache;
+        }
+      } catch (e) { /* 무시 */ }
+      try {
+        const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB.apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ returnSecureToken: true }),
+        });
+        if (!res.ok) return '';
+        const json = await res.json().catch(() => ({}));
+        const token = json.idToken || '';
+        if (token) {
+          tokenCache = token;
+          tokenExpiry = Date.now() + 50 * 60 * 1000;
+          try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token, exp: tokenExpiry })); } catch (e) { /* 무시 */ }
+        }
+        return token;
+      } catch (e) { return ''; }
+    })().then((t) => { tokenPromise = null; return t; }, () => { tokenPromise = null; return ''; });
+    return tokenPromise;
   }
 
   async function commit(writes) {
