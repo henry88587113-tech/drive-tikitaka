@@ -605,9 +605,12 @@
   function scheduleRecRestart(sid, ep, delay) {
     if (sid !== sessionId || ep !== epoch || state !== 'listening') return;
     clearTimeout(recRestartTimer);
+    recRestartTimer = 0;
+    if (document.visibilityState === 'hidden') return; // 화면이 꺼져 있으면 다시 보일 때 재개
     const d = typeof delay === 'number' ? delay : Math.min(1200, 200 + recFailCount * 220);
     recRestartTimer = setTimeout(() => {
       recRestartTimer = 0;
+      if (document.visibilityState === 'hidden') return;
       if (sid === sessionId && ep === epoch && state === 'listening') startRecognition(sid, ep);
     }, d);
   }
@@ -737,14 +740,14 @@
     if (!reply) {
       stats.tutorFail += 1;
       history.pop(); // 실패한 말은 문맥에서 뺀다 (다시 말해 달라고 할 것)
-      speakAndContinue(T().tutorFailLine, sid);
+      speakAndContinue(T().tutorFailLine, sid).catch(() => {});
       return;
     }
     stats.tutorOk += 1;
     lastReply = reply;
     history.push({ role: 'assistant', content: reply });
     if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
-    speakAndContinue(reply, sid);
+    speakAndContinue(reply, sid).catch(() => {});
   }
 
   /* ───────────────────────── 세션 제어 ───────────────────────── */
@@ -783,7 +786,7 @@
     if (history.length === 0) {
       const greet = T().greet;
       history.push({ role: 'assistant', content: greet });
-      speakAndContinue(greet, sid);
+      speakAndContinue(greet, sid).catch(() => {});
     } else {
       const lastAi = [...history].reverse().find((m) => m.role === 'assistant');
       if (lastAi) setSubtitle('ai', lastAi.content);
@@ -803,7 +806,7 @@
     }
     if (state === 'listening') {
       const text = joinSeen(joinSeen(turnFinal, recFinal), recInterim).trim();
-      if (text) submitTurn(text, sessionId, epoch);
+      if (text) submitTurn(text, sessionId, epoch).catch(() => {});
       else stopSession();
       return;
     }
@@ -851,11 +854,14 @@
   async function releaseWakeLock() {
     try { if (wakeLock) await wakeLock.release(); } catch (e) { /* noop */ }
     wakeLock = null;
-    if (wakeState === 'held') wakeState = 'off';
+    if (wakeState !== 'unsupported') wakeState = 'off';
   }
 
   function onVisibility() {
-    if (document.visibilityState === 'visible' && state !== 'idle') requestWakeLock();
+    if (document.visibilityState !== 'visible') return;
+    if (state !== 'idle') requestWakeLock();
+    // 화면이 꺼졌다 켜지면 듣기 재개 (아직 인식 중이 아닐 때만)
+    if (state === 'listening' && !rec && !recRestartTimer) scheduleRecRestart(sessionId, epoch, 200);
   }
 
   /* ───────────────────────── PWA ───────────────────────── */

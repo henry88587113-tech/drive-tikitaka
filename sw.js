@@ -1,5 +1,5 @@
 /* 운전 티키타카 — Service Worker (앱 셸 오프라인 캐시 · 외부 API는 건드리지 않음) */
-const CACHE = 'drive-tikitaka-v1-2026-12-22';
+const CACHE = 'drive-tikitaka-v2-2026-12-22';
 const SHELL = [
   './',
   './index.html',
