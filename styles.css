@@ -327,6 +327,34 @@ button{font-family:inherit}
   .brand-mark{width:16px; height:16px}
 }
 
+/* ── 🏆 2026-12-23 wadiz1: 와디즈 #436288 오픈예정 슬림 필 (브랜드 줄 바로 아래 · 은근하게 한 줄) ── */
+.wadiz-pill{
+  align-self:center;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:30px;
+  padding:4px 12px;
+  margin-top:-2px;
+  max-width:100%;
+  border-radius:999px;
+  border:1px solid rgba(255,190,90,.34);
+  background:rgba(255,190,90,.08);
+  color:#ffd58a;
+  font-size:11.5px;
+  font-weight:800;
+  letter-spacing:-.1px;
+  white-space:nowrap;
+  text-decoration:none;
+  opacity:.82;
+  transition:background .15s ease, opacity .15s ease;
+}
+.wadiz-pill:hover, .wadiz-pill:active{opacity:1; background:rgba(255,190,90,.16)}
+.wadiz-pill:focus-visible{outline:3px solid #9fc2ff; outline-offset:2px}
+@media (max-width:360px){
+  .wadiz-pill{font-size:10.5px; padding:4px 10px}
+}
+
 /* ── 1탭 앱 설치 안내 시트 ── */
 [hidden]{display:none !important}
 .sheet{

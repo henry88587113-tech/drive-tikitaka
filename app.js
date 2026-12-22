@@ -54,6 +54,8 @@
       brandAria: '말문클릭 한국어교육 · 영고 영어교육',
       brandKoLinkAria: '말문클릭 한국어교육 — 새 창에서 열기',
       brandEnLinkAria: '영고 영어교육 — 새 창에서 열기',
+      wadizPill: '🏆 배틀링고 와디즈 오픈예정 →',
+      wadizPillAria: '배틀링고 와디즈 오픈예정 — 새 창에서 열기',
       whoMe: '🎙️ 내가 한 말',
       whoAi: '🗣️ AI',
       idleHint: '시작을 누르고 편하게 이야기하세요',
@@ -96,6 +98,8 @@
       brandAria: 'MalmoonClick Korean · YoungGo English',
       brandKoLinkAria: 'MalmoonClick Korean — opens in a new tab',
       brandEnLinkAria: 'YoungGo English — opens in a new tab',
+      wadizPill: '🏆 BattleLingo on Wadiz →',
+      wadizPillAria: 'BattleLingo on Wadiz — opens in a new tab',
       whoMe: '🎙️ You',
       whoAi: '🗣️ AI',
       idleHint: 'Tap start and just talk — no need to look at the screen',
@@ -177,6 +181,7 @@
   const brandEnSub = $('brandEnSub');
   const brandKoLink = $('brandKoLink');
   const brandEnLink = $('brandEnLink');
+  const wadizPill = $('wadizPill');
 
   /* ───────────────────────── 상태 ───────────────────────── */
   let lang = loadLang();
@@ -300,6 +305,7 @@
     brandBar.setAttribute('aria-label', t.brandAria);
     if (brandKoLink) brandKoLink.setAttribute('aria-label', t.brandKoLinkAria);
     if (brandEnLink) brandEnLink.setAttribute('aria-label', t.brandEnLinkAria);
+    if (wadizPill) { wadizPill.textContent = t.wadizPill; wadizPill.setAttribute('aria-label', t.wadizPillAria); }
     if (sheetOpen) renderSheet();
     renderSubtitle();
     renderNotice();
