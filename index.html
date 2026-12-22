@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>운전 티키타카</title>
+<meta name="description" content="운전 중 화면 없이 쓰는 한국어·영어 핸즈프리 티키타카">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#070d1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="운전 티키타카">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="stylesheet" href="./styles.css?v=1">
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="langs" role="group" aria-label="언어 / Language">
+      <button type="button" class="lang" data-lang="ko" aria-pressed="true"><svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" rx="2.5" fill="#fff"/><g transform="translate(15 10)"><circle r="5" fill="#cd2e3a"/><path d="M-5 0a5 5 0 0 0 5 5 2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5 5 5 0 0 0-5 5z" fill="#0047a0"/></g><g stroke="#141414" stroke-width="1.15" stroke-linecap="round"><g transform="translate(5 4.3) rotate(-34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g><g transform="translate(25 4.3) rotate(34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g><g transform="translate(5 15.7) rotate(34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g><g transform="translate(25 15.7) rotate(-34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g></g></svg>한국어</button>
+      <button type="button" class="lang" data-lang="en" aria-pressed="false"><svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><defs><clipPath id="usClip"><rect width="30" height="20" rx="2.5"/></clipPath></defs><g clip-path="url(#usClip)"><rect width="30" height="20" fill="#fff"/><g fill="#b22234"><rect y="0" width="30" height="1.54"/><rect y="3.08" width="30" height="1.54"/><rect y="6.16" width="30" height="1.54"/><rect y="9.24" width="30" height="1.54"/><rect y="12.32" width="30" height="1.54"/><rect y="15.4" width="30" height="1.54"/><rect y="18.48" width="30" height="1.54"/></g><rect width="12.5" height="10.8" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.8" cy="1.7" r="0.62"/><circle cx="4.4" cy="1.7" r="0.62"/><circle cx="7" cy="1.7" r="0.62"/><circle cx="9.6" cy="1.7" r="0.62"/><circle cx="3.1" cy="3.4" r="0.62"/><circle cx="5.7" cy="3.4" r="0.62"/><circle cx="8.3" cy="3.4" r="0.62"/><circle cx="1.8" cy="5.1" r="0.62"/><circle cx="4.4" cy="5.1" r="0.62"/><circle cx="7" cy="5.1" r="0.62"/><circle cx="9.6" cy="5.1" r="0.62"/><circle cx="3.1" cy="6.8" r="0.62"/><circle cx="5.7" cy="6.8" r="0.62"/><circle cx="8.3" cy="6.8" r="0.62"/><circle cx="1.8" cy="8.5" r="0.62"/><circle cx="4.4" cy="8.5" r="0.62"/><circle cx="7" cy="8.5" r="0.62"/><circle cx="9.6" cy="8.5" r="0.62"/></g></g><rect x="0.35" y="0.35" width="29.3" height="19.3" rx="2.3" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="0.7"/></svg>English</button>
+    </div>
+    <div class="side">
+      <button type="button" id="speedBtn" class="mini" aria-label="말하기 속도">1.0x</button>
+      <button type="button" id="stopBtn" class="mini danger" aria-label="정지">⏹ <span id="stopLbl">정지</span></button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <button type="button" id="bigBtn" class="big" data-state="idle" aria-label="시작">
+      <span class="big-ico" id="bigIco" aria-hidden="true">🎙️</span>
+      <span class="big-lbl" id="bigLbl">시작</span>
+      <span class="big-sub" id="bigSub" aria-hidden="true"></span>
+    </button>
+
+    <div class="sub" id="subBox" data-who="hint">
+      <div class="who" id="subWho"></div>
+      <div class="txt" id="subTxt" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <p class="notice" id="notice" role="status" aria-live="polite"></p>
+</div>
+<script src="./app.js?v=1" defer></script>
+</body>
+</html>

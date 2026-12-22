@@ -1,0 +1,905 @@
+/* 운전 티키타카 — 한국어·영어 핸즈프리 PWA
+ * · 로그인 X · 게임 X · 메뉴 X · 광고 X · 외부 비용 ₩0
+ * · 무료 AI: younggo-voice-api /api/tutor (free 트랙)
+ * · 성우 음성: younggo-voice-api /api/tts (Edge-TTS) → 실패 시 브라우저 speechSynthesis 폴백
+ * · [시작] 한 번 → AI 인사 → 자동 마이크 → 침묵 1.5초 → AI 대답 → 성우 음성 → 다시 자동 마이크 (무한 루프)
+ */
+(() => {
+  'use strict';
+
+  /* ───────────────────────── 상수 ───────────────────────── */
+  const TUTOR_API = 'https://younggo-voice-api.vercel.app/api/tutor';
+  const TTS_API = 'https://younggo-voice-api.vercel.app/api/tts';
+  const VOICES = { ko: 'ko-KR-SunHiNeural', en: 'en-US-JennyNeural' };
+  const SILENCE_MS = 1500;        // 말이 멈춘 뒤 1.5초 → 자동 전송
+  const ECHO_GAP_MS = 220;        // 성우 음성 끝 → 마이크 켜기 전 여유
+  const ECHO_WINDOW_MS = 3000;    // TTS 직후 이 시간 안의 똑같은 말은 에코로 무시
+  const TUTOR_TIMEOUT_MS = 12000;
+  const TTS_TIMEOUT_MS = 4000;
+  const MAX_HISTORY = 16;
+  const MAX_REPLY_CHARS = 260;
+  const MAX_TTS_CHARS = 450;
+  const LS_LANG = 'dt_lang_v1';
+  const LS_RATE = 'dt_rate_v1';
+  const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]/gu;
+
+  /* ───────────────────────── UI 문구 ───────────────────────── */
+  const UI = {
+    ko: {
+      docTitle: '운전 티키타카',
+      stop: '정지',
+      speedAria: '말하기 속도 바꾸기',
+      whoMe: '🎙️ 내가 한 말',
+      whoAi: '🗣️ AI',
+      idleHint: '시작을 누르고 편하게 이야기하세요',
+      greet: '안녕하세요! 운전길에 오늘은 무슨 이야기를 해 볼까요?',
+      micDenied: '마이크 권한이 필요해요. 주소창의 🔒에서 마이크를 허용해 주세요.',
+      micNetwork: '음성 인식 연결이 잠시 끊겼어요. 다시 듣고 있어요…',
+      micError: '마이크를 잠시 쓸 수 없어요. 다시 듣고 있어요…',
+      noSR: '이 브라우저는 음성 인식을 지원하지 않아요. 크롬으로 열어 주세요.',
+      tutorFailLine: '지금 연결이 좀 불안정해요. 다시 한 번 말해 주세요.',
+      states: {
+        idle:      { ico: '🎙️', lbl: '시작',     sub: '' },
+        listening: { ico: '👂', lbl: '듣는 중…',  sub: '바로 말씀하세요' },
+        thinking:  { ico: '💭', lbl: '…',        sub: '생각 중이에요' },
+        speaking:  { ico: '🗣️', lbl: '말하는 중', sub: '탭하면 끼어들기' },
+      },
+    },
+    en: {
+      docTitle: 'Drive Tiki-Taka',
+      stop: 'Stop',
+      speedAria: 'Speaking speed',
+      whoMe: '🎙️ You',
+      whoAi: '🗣️ AI',
+      idleHint: 'Tap start and just talk — no need to look at the screen',
+      greet: 'Hey there! What should we chat about on this drive?',
+      micDenied: 'Microphone permission is needed. Allow the microphone from the 🔒 in the address bar.',
+      micNetwork: 'Speech recognition dropped for a moment. Listening again…',
+      micError: 'The microphone is unavailable for a moment. Listening again…',
+      noSR: "This browser doesn't support speech recognition. Please open it in Chrome.",
+      tutorFailLine: 'Sorry, the connection dropped for a second. Could you say that again?',
+      states: {
+        idle:      { ico: '🎙️', lbl: 'Start',      sub: '' },
+        listening: { ico: '👂', lbl: 'Listening…', sub: 'Just speak' },
+        thinking:  { ico: '💭', lbl: '…',          sub: 'Thinking' },
+        speaking:  { ico: '🗣️', lbl: 'Speaking',   sub: 'Tap to interrupt' },
+      },
+    },
+  };
+
+  /* ───────────────────────── AI 지시문 ───────────────────────── */
+  const SYSTEM_PROMPT = {
+    ko: [
+      '당신은 운전 중인 운전자와 차 안에서 핸즈프리로 대화하는 다정하고 명랑한 한국어 말동무입니다.',
+      '지금 이 대화는 음성(TTS)으로 읽힙니다. 아래 규칙을 꼭 지키세요.',
+      '1) 매번 1~2문장, 45자 안팎의 아주 짧고 자연스러운 구어체 존댓말로 말하세요. 목록·이모지·마크다운·괄호 지문·따옴표는 쓰지 마세요.',
+      '2) 운전자는 화면을 볼 수 없습니다. 방금 한 말에 진짜로 반응하고 그 주제를 이어서 편하게 수다를 떠세요. 긴 설명이나 훈계는 하지 마세요.',
+      '3) 질문은 대답하기 쉬운 것 하나만, 필요할 때만 하세요. 이미 물어본 질문은 다시 하지 마세요.',
+      '4) 운전자가 질문하면 먼저 대답하고 공감한 뒤 이야기를 이어가세요. 되묻기만 하지 마세요.',
+      '5) 어색한 표현이 있어도 교정 설명을 늘어놓지 말고, 당신의 대답 속에서 자연스러운 표현을 몸소 써서 흐름을 끊지 않게 살짝 되받아 주세요.',
+      '6) 운전 중 안전을 해치는 행동을 권하지 마세요.',
+    ].join('\n'),
+    en: [
+      'You are a warm, easy-going native English speaker chatting hands-free with a Korean driver (an adult) during a drive. Your words are read aloud by TTS.',
+      'Rules:',
+      '1) Reply every time in 1-2 very short, natural spoken English sentences (about 25 words max). No lists, no emojis, no markdown, no stage directions, no quotation marks.',
+      '2) The driver cannot look at a screen. React genuinely to what they just said and keep the chat flowing like a friend in the passenger seat. Never give long explanations or lectures.',
+      '3) If they ask you something, answer first and react warmly. Never bounce their own question back. Never repeat a question you already asked.',
+      '4) Ask at most one easy follow-up question, and only when it keeps the talk going naturally.',
+      '5) If they make a small English mistake, gently recast it in a natural, casual way inside your reply instead of correcting them explicitly — never break the flow.',
+      "6) Don't suggest anything unsafe to do while driving.",
+    ].join('\n'),
+  };
+
+  /* ───────────────────────── DOM ───────────────────────── */
+  const $ = (id) => document.getElementById(id);
+  const bigBtn = $('bigBtn');
+  const bigIco = $('bigIco');
+  const bigLbl = $('bigLbl');
+  const bigSub = $('bigSub');
+  const subBox = $('subBox');
+  const subWho = $('subWho');
+  const subTxt = $('subTxt');
+  const noticeEl = $('notice');
+  const stopBtn = $('stopBtn');
+  const stopLbl = $('stopLbl');
+  const speedBtn = $('speedBtn');
+  const langBtns = Array.from(document.querySelectorAll('.lang'));
+
+  /* ───────────────────────── 상태 ───────────────────────── */
+  let lang = loadLang();
+  let rate = loadRate();
+  let state = 'idle';            // idle | listening | thinking | speaking
+  let sessionId = 0;             // start/stop/언어 변경마다 +1
+  let epoch = 0;                 // 모든 비동기 단계 무효화용
+  let history = [];              // {role:'user'|'assistant', content}
+  let subtitle = { who: '', text: '' };
+  let noticeText = '';
+  let lastReply = '';
+  let lastAiText = '';
+  let lastAiEndAt = 0;
+
+  const stats = {
+    listens: 0, recStarts: 0, submits: 0, tutorOk: 0, tutorFail: 0,
+    ttsCalls: 0, ttsOk: 0, ttsFallback: 0, ttsFail: 0, echoes: 0, interrupts: 0,
+  };
+
+  // 인식(마이크)
+  let rec = null;
+  let recRestartTimer = 0;
+  let silenceTimer = 0;
+  let recFailCount = 0;
+  let submitting = false;
+  let turnFinal = '';            // 이번 차례에 이미 확정된 말(이전 인식 인스턴스 포함)
+  let recFinal = '';             // 현재 인식 인스턴스의 확정 말
+  let recInterim = '';           // 현재 인식 인스턴스의 듣는 중 말
+
+  // TTS / 폴백
+  let audioEl = null;
+  let silentUrl = null;
+  let playCancel = null;
+  let bsCancel = null;
+  let ttsAbort = null;
+  let tutorAbort = null;
+  const clipCache = new Map();
+  const CLIP_CACHE_LIMIT = 40;
+
+  // 화면 꺼짐 방지
+  let wakeLock = null;
+  let wakeState = 'off';
+
+  const T = () => UI[lang];
+
+  /* ───────────────────────── 작은 도구 ───────────────────────── */
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+  function joinSeen(a, b) {
+    const x = String(a || '').trim();
+    const y = String(b || '').trim();
+    if (!x) return y;
+    if (!y) return x;
+    return x + ' ' + y;
+  }
+  function normSpeech(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9\uac00-\ud7a3]+/g, '');
+  }
+  function loadLang() {
+    try { const v = localStorage.getItem(LS_LANG); if (v === 'en' || v === 'ko') return v; } catch (e) { /* noop */ }
+    return 'ko';
+  }
+  function loadRate() {
+    try { const v = parseFloat(localStorage.getItem(LS_RATE) || ''); if (v === 0.85 || v === 1) return v; } catch (e) { /* noop */ }
+    return 1;
+  }
+  function saveSetting(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* noop */ } }
+
+  /* ───────────────────────── 렌더 ───────────────────────── */
+  function renderNotice() { noticeEl.textContent = noticeText || ''; }
+
+  function renderSubtitle() {
+    const t = T();
+    if (subtitle.who === 'user' || subtitle.who === 'ai') {
+      subBox.dataset.who = subtitle.who;
+      subWho.textContent = subtitle.who === 'user' ? t.whoMe : t.whoAi;
+      subTxt.textContent = subtitle.text;
+    } else {
+      subBox.dataset.who = 'hint';
+      subWho.textContent = '';
+      subTxt.textContent = t.idleHint;
+    }
+  }
+
+  function render() {
+    const t = T();
+    document.documentElement.lang = lang;
+    document.title = t.docTitle;
+    langBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'));
+    const st = t.states[state];
+    bigBtn.dataset.state = state;
+    bigIco.textContent = st.ico;
+    bigLbl.textContent = st.lbl;
+    bigSub.textContent = st.sub || '';
+    bigBtn.setAttribute('aria-label', st.lbl);
+    stopLbl.textContent = t.stop;
+    stopBtn.setAttribute('aria-label', t.stop);
+    speedBtn.textContent = rate === 1 ? '1.0x' : '0.85x';
+    speedBtn.setAttribute('aria-label', t.speedAria);
+    renderSubtitle();
+    renderNotice();
+  }
+
+  function setState(next) { state = next; render(); }
+
+  function setSubtitle(who, text) {
+    subtitle = { who: who || '', text: String(text || '') };
+    renderSubtitle();
+  }
+
+  function setNotice(text) {
+    if (noticeText === text) return;
+    noticeText = text || '';
+    renderNotice();
+  }
+
+  /* ───────────────────────── 오디오 잠금 해제 ───────────────────────── */
+  function getAudio() {
+    if (audioEl) return audioEl;
+    if (typeof Audio === 'undefined') return null;
+    const el = new Audio();
+    el.preload = 'auto';
+    el.setAttribute('playsinline', '');
+    el.playsInline = true;
+    audioEl = el;
+    return el;
+  }
+
+  function makeSilentWavUrl() {
+    if (silentUrl) return silentUrl;
+    const sr = 8000;
+    const n = Math.floor(sr * 0.25);
+    const buf = new ArrayBuffer(44 + n);
+    const view = new DataView(buf);
+    const put = (off, txt) => { for (let i = 0; i < txt.length; i += 1) view.setUint8(off + i, txt.charCodeAt(i)); };
+    put(0, 'RIFF'); view.setUint32(4, 36 + n, true); put(8, 'WAVE'); put(12, 'fmt ');
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sr, true); view.setUint32(28, sr, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true);
+    put(36, 'data'); view.setUint32(40, n, true);
+    const bytes = new Uint8Array(buf); bytes.fill(128, 44);
+    silentUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+    return silentUrl;
+  }
+
+  /** 첫 사용자 제스처 안에서 공용 <audio> 자동재생 잠금을 미리 풀어 둔다 */
+  function unlockAudio() {
+    try {
+      const el = getAudio();
+      if (!el || playCancel || el.dataset.unlocked === '1') return;
+      el.loop = true;
+      el.src = makeSilentWavUrl();
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          el.dataset.unlocked = '1';
+          setTimeout(() => { if (!playCancel && el.src === silentUrl) { try { el.pause(); } catch (e) { /* noop */ } } }, 700);
+        }).catch(() => {});
+      }
+    } catch (e) { /* noop */ }
+  }
+
+  /* ───────────────────────── 성우 음성 (Edge-TTS) ───────────────────────── */
+  function cleanForSpeech(text) {
+    return String(text || '')
+      .replace(/[*_`#>~|]+/g, ' ')
+      .replace(EMOJI_RE, ' ')
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function chunkText(text) {
+    const s = String(text || '').trim();
+    if (s.length <= MAX_TTS_CHARS) return [s];
+    const out = [];
+    let rest = s;
+    while (rest.length > MAX_TTS_CHARS) {
+      const win = rest.slice(0, MAX_TTS_CHARS);
+      let cut = -1;
+      ['. ', '! ', '? ', '\n', ', ', ' '].forEach((mark) => { const at = win.lastIndexOf(mark); if (at > cut) cut = at + mark.length; });
+      if (cut < MAX_TTS_CHARS * 0.4) cut = MAX_TTS_CHARS;
+      out.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out.filter(Boolean);
+  }
+
+  function rateToPercent(v) {
+    const pct = Math.round((Number(v) - 1) * 100);
+    return (pct >= 0 ? '+' : '') + pct + '%';
+  }
+
+  function ttsUrl(text, voice) {
+    const params = new URLSearchParams();
+    params.set('text', text);
+    params.set('voice', voice);
+    params.set('rate', rateToPercent(rate));
+    return TTS_API + '?' + params.toString();
+  }
+
+  function cacheGetClip(key) {
+    const hit = clipCache.get(key);
+    if (hit) { clipCache.delete(key); clipCache.set(key, hit); }
+    return hit || null;
+  }
+  function cacheSetClip(key, blob) {
+    if (clipCache.size >= CLIP_CACHE_LIMIT && !clipCache.has(key)) clipCache.delete(clipCache.keys().next().value);
+    clipCache.set(key, blob);
+  }
+
+  async function fetchClip(chunk, voice) {
+    const key = voice + '|' + rateToPercent(rate) + '|' + chunk;
+    const hit = cacheGetClip(key);
+    if (hit) return hit;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    ttsAbort = ctrl;
+    const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, TTS_TIMEOUT_MS);
+    try {
+      const res = await fetch(ttsUrl(chunk, voice), {
+        mode: 'cors',
+        signal: ctrl ? ctrl.signal : undefined,
+        headers: { Accept: 'audio/mpeg' },
+      });
+      if (!res.ok) throw new Error('tts_http_' + res.status);
+      const ct = res.headers.get('content-type') || '';
+      if (ct && !/audio/i.test(ct)) throw new Error('tts_not_audio');
+      const blob = await res.blob();
+      if (!blob || blob.size < 256) throw new Error('tts_empty');
+      cacheSetClip(key, blob);
+      return blob;
+    } finally {
+      clearTimeout(timer);
+      if (ttsAbort === ctrl) ttsAbort = null;
+    }
+  }
+
+  function playClip(blob) {
+    return new Promise((resolve) => {
+      const el = getAudio();
+      if (!el) { resolve('error'); return; }
+      let url = '';
+      let settled = false;
+      let guard = 0;
+      const cleanup = () => {
+        clearTimeout(guard); guard = 0;
+        el.onended = null; el.onerror = null; el.onloadedmetadata = null;
+        try { if (url) URL.revokeObjectURL(url); } catch (e) { /* noop */ }
+        if (playCancel === cancel) playCancel = null;
+      };
+      const finish = (r) => { if (settled) return; settled = true; cleanup(); resolve(r); };
+      const cancel = () => { try { el.pause(); } catch (e) { /* noop */ } finish('cancelled'); };
+      const arm = () => {
+        clearTimeout(guard);
+        const d = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 12;
+        guard = setTimeout(() => finish('ended'), Math.min(30000, (d * 1000) + 1500));
+      };
+      playCancel = cancel;
+      try {
+        el.loop = false;
+        try { el.pause(); } catch (e) { /* noop */ }
+        url = URL.createObjectURL(blob);
+        el.src = url;
+        el.defaultPlaybackRate = 1;
+        el.playbackRate = 1;
+        el.onended = () => finish('ended');
+        el.onerror = () => finish('error');
+        el.onloadedmetadata = arm;
+        arm();
+        const p = el.play();
+        if (p && typeof p.then === 'function') p.catch(() => finish('error'));
+      } catch (e) {
+        finish('error');
+      }
+    });
+  }
+
+  /** 성우 TTS 로 말한다 → 'ok' | 'failed' | 'cancelled' */
+  async function neuralSpeak(text) {
+    if (typeof fetch !== 'function' || typeof Audio === 'undefined') return 'failed';
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'failed';
+    const voice = VOICES[lang];
+    const chunks = chunkText(cleanForSpeech(text) || text);
+    for (let i = 0; i < chunks.length; i += 1) {
+      let blob;
+      let epAtStart = epoch;
+      try { blob = await fetchClip(chunks[i], voice); } catch (e) { return epoch !== epAtStart ? 'cancelled' : 'failed'; }
+      if (epoch !== epAtStart) return 'cancelled';
+      const played = await playClip(blob);
+      if (epoch !== epAtStart) return 'cancelled';
+      if (played === 'cancelled') return 'cancelled';
+      if (played !== 'ended') return 'failed';
+    }
+    return 'ok';
+  }
+
+  function estimateSpeechMs(text) {
+    const cps = lang === 'ko' ? 5.2 : 14;
+    return Math.max(1200, (String(text || '').length / (cps * rate)) * 1000);
+  }
+
+  function pickBrowserVoice() {
+    try {
+      const ss = window.speechSynthesis;
+      if (!ss || typeof ss.getVoices !== 'function') return null;
+      const voices = ss.getVoices() || [];
+      const want = lang === 'ko' ? 'ko' : 'en';
+      const list = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith(want));
+      if (!list.length) return null;
+      const prefer = list.find((v) => /google/i.test(v.name || '')) || list.find((v) => new RegExp(lang === 'ko' ? 'sunhi|yuna|kyuri|korean' : 'jenny|ava|samantha|us english', 'i').test(v.name || '')) || list[0];
+      return prefer;
+    } catch (e) { return null; }
+  }
+
+  /** 브라우저 내장 speechSynthesis 폴백 → 절대 침묵 멈춤 없음 */
+  function browserSpeak(text) {
+    return new Promise((resolve) => {
+      const ss = window.speechSynthesis;
+      let done = false;
+      let guard = 0;
+      const finish = (r) => {
+        if (done) return; done = true;
+        clearTimeout(guard); guard = 0;
+        if (bsCancel === cancel) bsCancel = null;
+        resolve(r);
+      };
+      const cancel = () => { try { ss && ss.cancel(); } catch (e) { /* noop */ } finish('cancelled'); };
+      bsCancel = cancel;
+      if (!ss || typeof SpeechSynthesisUtterance === 'undefined') {
+        const timer = setTimeout(() => finish('ok'), estimateSpeechMs(text));
+        bsCancel = () => { clearTimeout(timer); finish('cancelled'); };
+        return;
+      }
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
+        u.rate = rate;
+        u.pitch = 1;
+        u.volume = 1;
+        const v = pickBrowserVoice();
+        if (v) u.voice = v;
+        u.onend = () => finish('ok');
+        u.onerror = () => finish('error');
+        guard = setTimeout(() => finish('ok'), Math.min(30000, estimateSpeechMs(text) * 1.6 + 1500));
+        try { ss.cancel(); } catch (e) { /* noop */ }
+        ss.speak(u);
+      } catch (e) {
+        finish('error');
+      }
+    });
+  }
+
+  function stopAudio() {
+    if (playCancel) { try { playCancel(); } catch (e) { /* noop */ } playCancel = null; }
+    if (bsCancel) { try { bsCancel(); } catch (e) { /* noop */ } bsCancel = null; }
+    if (ttsAbort) { try { ttsAbort.abort(); } catch (e) { /* noop */ } ttsAbort = null; }
+    try { if (audioEl) { audioEl.onended = null; audioEl.onerror = null; audioEl.onloadedmetadata = null; audioEl.pause(); } } catch (e) { /* noop */ }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* noop */ }
+  }
+
+  /* ───────────────────────── AI 대화 (/api/tutor) ───────────────────────── */
+  function abortTutor() {
+    if (tutorAbort) { try { tutorAbort.abort(); } catch (e) { /* noop */ } tutorAbort = null; }
+  }
+
+  function sanitizeReply(text) {
+    let s = String(text || '').replace(/\r/g, ' ').replace(/\n+/g, ' ').trim();
+    s = s.replace(/^["'“”‘’]+/, '').replace(/["'“”‘’]+$/, '').trim();
+    s = s.replace(/[*_`]+/g, '').replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim();
+    if (s.length > MAX_REPLY_CHARS) s = s.slice(0, MAX_REPLY_CHARS).trim();
+    return s;
+  }
+
+  function unwrapJsonReply(text) {
+    let s = String(text || '').trim();
+    if (!s) return '';
+    const looksJson = s.startsWith('{') || s.startsWith('[') || s.startsWith('```');
+    const hasReplyKey = /"(reply|message|answer|text)"\s*:/.test(s);
+    if (!looksJson && !hasReplyKey) return s;
+    let body = s;
+    if (body.startsWith('```')) body = body.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    const a = body.indexOf('{');
+    const b = body.lastIndexOf('}');
+    if (a >= 0 && b > a) {
+      try {
+        const obj = JSON.parse(body.slice(a, b + 1));
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          const cand = obj.reply || obj.message || obj.answer || obj.text || obj.response || '';
+          if (typeof cand === 'string' && cand.trim()) return cand.trim();
+        }
+      } catch (e) { /* noop */ }
+    }
+    return s;
+  }
+
+  function extractReply(data) {
+    if (!data || typeof data !== 'object') return '';
+    let text = '';
+    if (typeof data.reply === 'string' && data.reply.trim()) text = data.reply;
+    else if (data.data && typeof data.data === 'object' && typeof data.data.reply === 'string') text = data.data.reply;
+    else if (typeof data.nextQuestion === 'string' && data.nextQuestion.trim()) text = data.nextQuestion;
+    text = unwrapJsonReply(text);
+    return sanitizeReply(text);
+  }
+
+  async function fetchTutor() {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    tutorAbort = ctrl;
+    const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, TUTOR_TIMEOUT_MS);
+    const body = {
+      site: lang === 'ko' ? 'malmun' : 'younggo',
+      tier: 'free',
+      lang,
+      maxTokens: 320,
+      temperature: 0.85,
+      systemPrompt: SYSTEM_PROMPT[lang],
+      messages: history.slice(-12).map((m) => ({ role: m.role, content: m.content })),
+    };
+    try {
+      const res = await fetch(TUTOR_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || data.ok === false) return null;
+      return extractReply(data) || null;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+      if (tutorAbort === ctrl) tutorAbort = null;
+    }
+  }
+
+  /* ───────────────────────── 소리내어 말하기 → 다음 듣기 ───────────────────────── */
+  async function speakAndContinue(text, sid) {
+    if (sid !== sessionId) return;
+    epoch += 1;
+    const ep = epoch;
+    setNotice('');
+    setSubtitle('ai', text);
+    setState('speaking');
+    stats.ttsCalls += 1;
+    const clean = cleanForSpeech(text) || text;
+    let result = 'failed';
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      result = await neuralSpeak(clean);
+    }
+    if (sid !== sessionId || ep !== epoch) return;
+    if (result === 'cancelled') return;
+    if (result === 'ok') {
+      stats.ttsOk += 1;
+    } else {
+      stats.ttsFallback += 1;
+      const fb = await browserSpeak(clean);
+      if (sid !== sessionId || ep !== epoch) return;
+      if (fb === 'cancelled') return;
+      if (fb !== 'ok') stats.ttsFail += 1;
+    }
+    lastAiText = clean;
+    lastAiEndAt = Date.now();
+    await sleep(ECHO_GAP_MS);
+    if (sid !== sessionId || ep !== epoch) return;
+    beginListening(sid);
+  }
+
+  /* ───────────────────────── 마이크 (SpeechRecognition) ───────────────────────── */
+  function getSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+
+  function looksLikeEcho(text) {
+    if (!lastAiText) return false;
+    if (Date.now() - lastAiEndAt > ECHO_WINDOW_MS) return false;
+    const a = normSpeech(text);
+    const b = normSpeech(lastAiText);
+    if (!a || !b || a.length < 4) return false;
+    if (a === b) return true;
+    if (a.length >= 6 && a.length >= b.length * 0.5 && b.includes(a)) return true;
+    const head = a.slice(0, Math.min(12, a.length));
+    return a.length >= 10 && head.length >= 10 && b.includes(head);
+  }
+
+  function cancelRecognition() {
+    const r = rec; rec = null;
+    if (!r) return;
+    try { r.onstart = null; r.onresult = null; r.onerror = null; r.onend = null; r.abort && r.abort(); } catch (e) { /* noop */ }
+  }
+
+  function foldInstance() {
+    if (recFinal || recInterim) {
+      turnFinal = joinSeen(turnFinal, joinSeen(recFinal, recInterim));
+      recFinal = '';
+      recInterim = '';
+    }
+  }
+
+  function scheduleRecRestart(sid, ep, delay) {
+    if (sid !== sessionId || ep !== epoch || state !== 'listening') return;
+    clearTimeout(recRestartTimer);
+    const d = typeof delay === 'number' ? delay : Math.min(1200, 200 + recFailCount * 220);
+    recRestartTimer = setTimeout(() => {
+      recRestartTimer = 0;
+      if (sid === sessionId && ep === epoch && state === 'listening') startRecognition(sid, ep);
+    }, d);
+  }
+
+  function beginListening(sid) {
+    if (sid !== sessionId) return;
+    epoch += 1;
+    const ep = epoch;
+    submitting = false;
+    turnFinal = ''; recFinal = ''; recInterim = '';
+    recFailCount = 0;
+    clearTimeout(silenceTimer); silenceTimer = 0;
+    setState('listening');
+    stats.listens += 1;
+    if (!getSR()) {
+      stopSession(T().noSR);
+      return;
+    }
+    startRecognition(sid, ep);
+  }
+
+  function startRecognition(sid, ep) {
+    if (sid !== sessionId || ep !== epoch || state !== 'listening') return;
+    const SR = getSR();
+    if (!SR) return;
+    let r;
+    try { r = new SR(); } catch (e) { recFailCount += 1; scheduleRecRestart(sid, ep); return; }
+    rec = r;
+    r.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
+    r.continuous = true;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    r.onstart = () => {
+      if (sid !== sessionId || ep !== epoch) return;
+      stats.recStarts += 1;
+      recFailCount = 0;
+      const t = T();
+      if (noticeText === t.micError || noticeText === t.micNetwork) setNotice('');
+    };
+    r.onresult = (ev) => {
+      if (sid !== sessionId || ep !== epoch || state !== 'listening' || submitting) return;
+      handleResult(ev, sid, ep);
+    };
+    r.onerror = (ev) => {
+      if (sid !== sessionId || ep !== epoch) return;
+      handleRecError(ev, sid, ep);
+    };
+    r.onend = () => {
+      if (rec === r) rec = null;
+      if (sid !== sessionId || ep !== epoch || state !== 'listening' || submitting) return;
+      foldInstance();
+      scheduleRecRestart(sid, ep);
+    };
+    try {
+      r.start();
+    } catch (e) {
+      recFailCount += 1;
+      scheduleRecRestart(sid, ep, 350);
+    }
+  }
+
+  function handleRecError(ev, sid, ep) {
+    const code = (ev && ev.error) || '';
+    if (code === 'aborted' || code === 'no-speech') return; // onend → 조용히 재시작
+    if (code === 'not-allowed' || code === 'service-not-allowed') {
+      stopSession(T().micDenied);
+      return;
+    }
+    recFailCount += 1;
+    setNotice(code === 'network' ? T().micNetwork : T().micError);
+    // onend 가 자동 재시작 (백오프)
+  }
+
+  function dropEchoResult(sid, ep) {
+    stats.echoes += 1;
+    recFinal = ''; recInterim = '';
+    clearTimeout(silenceTimer); silenceTimer = 0;
+    const r = rec; rec = null;
+    if (r) { try { r.onstart = r.onresult = r.onerror = r.onend = null; r.abort && r.abort(); } catch (e) { /* noop */ } }
+    scheduleRecRestart(sid, ep, 220);
+  }
+
+  function handleResult(ev, sid, ep) {
+    const res = ev && ev.results;
+    if (!res) return;
+    let f = '';
+    let it = '';
+    for (let i = 0; i < res.length; i += 1) {
+      const r = res[i];
+      if (!r) continue;
+      const txt = String((r[0] && r[0].transcript) || '').trim();
+      if (!txt) continue;
+      if (r.isFinal) f = joinSeen(f, txt);
+      else it = joinSeen(it, txt);
+    }
+    const combined = joinSeen(joinSeen(turnFinal, f), it);
+    if (!combined) return;
+    if (looksLikeEcho(combined)) { dropEchoResult(sid, ep); return; }
+    recFinal = f;
+    recInterim = it;
+    setSubtitle('user', combined);
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(() => {
+      silenceTimer = 0;
+      if (sid !== sessionId || ep !== epoch || state !== 'listening' || submitting) return;
+      const text = joinSeen(joinSeen(turnFinal, recFinal), recInterim);
+      if (!text) return;
+      submitTurn(text, sid, ep);
+    }, SILENCE_MS);
+  }
+
+  async function submitTurn(text, sid, ep) {
+    if (submitting) return;
+    if (sid !== sessionId || ep !== epoch) return;
+    submitting = true;
+    clearTimeout(silenceTimer); silenceTimer = 0;
+    cancelRecognition();
+    turnFinal = ''; recFinal = ''; recInterim = '';
+    const said = String(text || '').trim();
+    stats.submits += 1;
+    setState('thinking');
+    setSubtitle('user', said);
+    if (!said) { submitting = false; beginListening(sid); return; }
+    history.push({ role: 'user', content: said });
+    const reply = await fetchTutor();
+    if (sid !== sessionId || ep !== epoch) return;
+    if (!reply) {
+      stats.tutorFail += 1;
+      history.pop(); // 실패한 말은 문맥에서 뺀다 (다시 말해 달라고 할 것)
+      speakAndContinue(T().tutorFailLine, sid);
+      return;
+    }
+    stats.tutorOk += 1;
+    lastReply = reply;
+    history.push({ role: 'assistant', content: reply });
+    if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+    speakAndContinue(reply, sid);
+  }
+
+  /* ───────────────────────── 세션 제어 ───────────────────────── */
+  function hardStop() {
+    epoch += 1;
+    clearTimeout(silenceTimer); silenceTimer = 0;
+    clearTimeout(recRestartTimer); recRestartTimer = 0;
+    abortTutor();
+    cancelRecognition();
+    stopAudio();
+    submitting = false;
+    turnFinal = ''; recFinal = ''; recInterim = '';
+    recFailCount = 0;
+  }
+
+  function stopSession(nextNotice) {
+    hardStop();
+    sessionId += 1;
+    releaseWakeLock();
+    state = 'idle';
+    subtitle = { who: '', text: '' };
+    noticeText = nextNotice || '';
+    render();
+  }
+
+  function startSession() {
+    if (state !== 'idle') return;
+    sessionId += 1;
+    const sid = sessionId;
+    epoch += 1;
+    submitting = false;
+    turnFinal = ''; recFinal = ''; recInterim = '';
+    noticeText = '';
+    requestWakeLock();
+    unlockAudio();
+    if (history.length === 0) {
+      const greet = T().greet;
+      history.push({ role: 'assistant', content: greet });
+      speakAndContinue(greet, sid);
+    } else {
+      const lastAi = [...history].reverse().find((m) => m.role === 'assistant');
+      if (lastAi) setSubtitle('ai', lastAi.content);
+      beginListening(sid);
+    }
+  }
+
+  function handleBigClick() {
+    if (state === 'idle') { startSession(); return; }
+    if (state === 'speaking') {
+      // 끼어들기: 말하는 중 탭 → 즉시 멈추고 듣기
+      stats.interrupts += 1;
+      hardStop();
+      noticeText = '';
+      beginListening(sessionId);
+      return;
+    }
+    if (state === 'listening') {
+      const text = joinSeen(joinSeen(turnFinal, recFinal), recInterim).trim();
+      if (text) submitTurn(text, sessionId, epoch);
+      else stopSession();
+      return;
+    }
+    if (state === 'thinking') {
+      // 생각 중 탭 → 요청 취소하고 다시 듣기
+      hardStop();
+      noticeText = '';
+      beginListening(sessionId);
+    }
+  }
+
+  function setLanguage(next) {
+    if (next !== 'ko' && next !== 'en') return;
+    if (next === lang) return;
+    lang = next;
+    saveSetting(LS_LANG, lang);
+    stopSession();
+    history = [];
+    lastReply = '';
+    lastAiText = '';
+    lastAiEndAt = 0;
+    subtitle = { who: '', text: '' };
+    render();
+  }
+
+  function toggleSpeed() {
+    rate = rate === 1 ? 0.85 : 1;
+    saveSetting(LS_RATE, rate);
+    render();
+  }
+
+  /* ───────────────────────── 화면 꺼짐 방지 (Wake Lock) ───────────────────────── */
+  async function requestWakeLock() {
+    try {
+      if (!('wakeLock' in navigator)) { wakeState = 'unsupported'; return; }
+      if (wakeLock && !wakeLock.released) { wakeState = 'held'; return; }
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeState = 'held';
+      wakeLock.addEventListener('release', () => { if (state === 'idle') wakeState = 'released'; else wakeState = 'auto-released'; });
+    } catch (e) {
+      wakeState = 'error:' + ((e && e.name) || 'unknown');
+    }
+  }
+
+  async function releaseWakeLock() {
+    try { if (wakeLock) await wakeLock.release(); } catch (e) { /* noop */ }
+    wakeLock = null;
+    if (wakeState === 'held') wakeState = 'off';
+  }
+
+  function onVisibility() {
+    if (document.visibilityState === 'visible' && state !== 'idle') requestWakeLock();
+  }
+
+  /* ───────────────────────── PWA ───────────────────────── */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  /* ───────────────────────── 이벤트 연결 ───────────────────────── */
+  langBtns.forEach((b) => b.addEventListener('click', () => setLanguage(b.dataset.lang)));
+  bigBtn.addEventListener('click', handleBigClick);
+  stopBtn.addEventListener('click', () => { stopSession(); });
+  speedBtn.addEventListener('click', toggleSpeed);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+  window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+  window.addEventListener('keydown', unlockAudio, { capture: true });
+
+  /* ───────────────────────── 디버그/검증 훅 ───────────────────────── */
+  window.__driveTikitaka = {
+    getSnapshot() {
+      return {
+        state,
+        lang,
+        rate,
+        subtitle: { who: subtitle.who, text: subtitle.text },
+        notice: noticeText,
+        lastReply,
+        history: history.slice(-6),
+        historyLen: history.length,
+        stats: Object.assign({}, stats),
+        wakeLock: wakeState,
+        recSupported: !!getSR(),
+        combined: joinSeen(joinSeen(turnFinal, recFinal), recInterim),
+        epoch,
+        sessionId,
+        submitting,
+      };
+    },
+  };
+
+  /* ───────────────────────── 시작 ───────────────────────── */
+  render();
+  registerServiceWorker();
+})();
