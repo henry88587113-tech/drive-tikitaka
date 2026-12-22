@@ -2,7 +2,7 @@
  *
  * 기존 5대 사이트(siteVisitCounter · appInstallCounter · liveActivityTracker)와 같은 스키마를 쓴다.
  *  · site_visits/{site}          { today, todayDate, total, updated_at, from? } — 같은 기기 하루 1번
- *  · live_activity/{day}_{sid}_{site}_{event}_{routeHash} — 세션당 최대 20건 (이벤트: visit · start_click · install_click · leave)
+ *  · live_activity/{day}_{sid}_{site}_{event}_{routeHash} — 세션당 최대 20건 (이벤트: visit · start_click · install_click · share_click · leave)
  *  · app_installs/{site}_{deviceId} + app_stats/{site} 카운트 +1 — 같은 기기 1번 (method: appinstalled | standalone)
  *  · URL ?from= 유입 꼬리표(90일 기억)를 방문·활동·설치 문서에 from 필드로 함께 남긴다
  *
@@ -37,7 +37,7 @@
   const EXCLUDE_UA_RE = /HeadlessChrome|Playwright|Puppeteer|bot|crawler|spider/i;
   const EXCLUDE_URL_RE = /(?:^|[?&#])(?:qa|e2e|robot|exclude|me)=1(?:&|$)/i;
   const OPT_OUT_URL_RE = /(?:^|[?&#])(?:exclude|me)=1(?:&|$)/i;
-  const EVENTS = ['visit', 'start_click', 'install_click', 'leave'];
+  const EVENTS = ['visit', 'start_click', 'install_click', 'share_click', 'leave'];
   const MAX_EVENTS_PER_SESSION = 20;
   const BASE = `projects/${FB.projectId}/databases/(default)/documents`;
 
@@ -458,6 +458,7 @@
       deviceId: getDeviceId(),
       sid: getSid(),
       sent: sentCount(),
+      done: doneList(),
       visitCountedToday: visitAlreadyToday(kstDay()),
       installCounted: installAlreadyCounted(),
     }),

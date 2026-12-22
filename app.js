@@ -10,6 +10,7 @@
   /* ───────────────────────── 상수 ───────────────────────── */
   const TUTOR_API = 'https://younggo-voice-api.vercel.app/api/tutor';
   const TTS_API = 'https://younggo-voice-api.vercel.app/api/tts';
+  const SHARE_URL = 'https://henry88587113-tech.github.io/drive-tikitaka/?from=share';
   const VOICES = { ko: 'ko-KR-SunHiNeural', en: 'en-US-JennyNeural' };
   const SILENCE_MS = 1500;        // 말이 멈춘 뒤 1.5초 → 자동 전송
   const ECHO_GAP_MS = 220;        // 성우 음성 끝 → 마이크 켜기 전 여유
@@ -33,6 +34,11 @@
       speedAria: '말하기 속도 바꾸기',
       install: '앱 설치',
       installAria: '앱 설치하기',
+      share: '공유',
+      shareAria: '공유하기',
+      shareTitle: '운전 티키타카',
+      shareText: '운전 중 화면 없이 쓰는 한국어·영어 핸즈프리 티키타카 — 로그인·광고 없이 무료',
+      shareCopied: '링크 복사했어요! ✓',
       installTitle: '앱으로 설치하기',
       installLead: '자동 설치 창이 안 뜨는 브라우저예요. 아래 순서대로 10초면 끝!',
       installInApp: '지금은 카톡 같은 앱 안의 브라우저예요. ⋮ 에서 “다른 브라우저로 열기”를 먼저 눌러 주세요.',
@@ -70,6 +76,11 @@
       speedAria: 'Speaking speed',
       install: 'Install',
       installAria: 'Install app',
+      share: 'Share',
+      shareAria: 'Share this app',
+      shareTitle: 'Drive Tiki-Taka',
+      shareText: 'Hands-free Korean & English chat for the drive — free, no login, no ads',
+      shareCopied: 'Link copied! ✓',
       installTitle: 'Install the app',
       installLead: 'This browser won’t show the automatic install window. Two quick steps:',
       installInApp: 'You’re in an in-app browser (like KakaoTalk). First tap ⋮ and choose “Open in another browser”.',
@@ -112,10 +123,11 @@
       '2) 운전자는 화면을 볼 수 없습니다. 방금 한 말에 진짜로 반응하고 그 주제를 이어서 편하게 수다를 떠세요. 긴 설명이나 훈계는 하지 마세요.',
       '3) 질문은 대답하기 쉬운 것 하나만, 필요할 때만 하세요. 이미 물어본 질문은 다시 하지 마세요.',
       '4) 운전자가 질문하면 먼저 대답하고 공감한 뒤 이야기를 이어가세요. 되묻기만 하지 마세요.',
-      '5) 운전자가 문법·조사·어순·단어를 틀리게 말하면 비난하지 말고, 짧게 한 번만 바른 표현으로 고쳐 들려준 뒤 자연스럽게 다음 질문을 1문장 이어 말하세요. 예: "자연스럽게는 \'어제 갔어요\'라고 해요! 거기서 뭐 했어요?"',
+      '5) 운전자가 문법·조사·어순·단어를 틀리게 말하면 비난하지 말고, 반드시 "자연스럽게는 \'바른 표현\'이라고 해요!" 형식으로 짧게 한 번만 고쳐 들려준 뒤 바로 다음 질문을 1문장 이어 말하세요. 절대 그냥 넘기거나 슬쩍 바꿔 말하지 마세요. 예: "자연스럽게는 \'어제 학교에 갔어요\'라고 해요! 거기서 뭐 했어요?"',
       '6) 틀린 게 없으면 억지로 고치지 말고 바로 친구처럼 반응하고 질문하세요.',
       '7) 화면을 보지 않고 운전하며 듣는 앱이므로 항상 1~2문장 이내로 짧게 말하세요.',
       '8) 운전 중 안전을 해치는 행동을 권하지 마세요.',
+      '9) 규칙 5는 꼭 지키세요. \'어제 학교를 가요\', \'어제 밥을 먹어요\', \'나 오늘 회사 안 가\'처럼 시제·조사·말끝이 틀리면 반드시 "자연스럽게는 \'바른 문장\'이라고 해요! ..." 형식으로 바른 문장을 하나만 말해 주고 질문을 이어가세요. 틀린 말을 \'가셨군요\'처럼 자연스럽게 바꿔 말해서 넘기면 안 됩니다.',
     ].join('\n'),
     en: [
       'You are a warm, easy-going native English speaker chatting hands-free with a Korean driver (an adult) during a drive. Your words are read aloud by TTS.',
@@ -124,10 +136,11 @@
       '2) The driver cannot look at a screen. React genuinely to what they just said and keep the chat flowing like a friend in the passenger seat. Never give long explanations or lectures.',
       '3) If they ask you something, answer first and react warmly. Never bounce their own question back. Never repeat a question you already asked.',
       '4) Ask at most one easy follow-up question, and only when it keeps the talk going naturally.',
-      '5) If the driver makes a grammar, word-order, or word-choice mistake, never blame them: give the correct expression once, briefly, then naturally add one follow-up question in one sentence. Example: "Better way: \'I went yesterday.\' Nice! What did you eat?"',
+      '5) If the driver makes a grammar, word-order, or word-choice mistake, never blame them: you must give the correct expression once in this exact format: "Better way: \'corrected sentence.\'" then naturally add one follow-up question in one sentence. Never skip it or quietly recast it. Example: "Better way: \'I went yesterday.\' Nice! What did you eat?"',
       '6) If there is no mistake, don\'t force a correction — just react like a friend and ask an easy question.',
       '7) The driver is listening while driving without looking at a screen, so always keep it to 1-2 short sentences.',
       "8) Don't suggest anything unsafe to do while driving.",
+      '9) Rule 5 is a must: if the sentence has a wrong tense, article, preposition, or word order (for example "I go yesterday", "He don\'t like it", "I am agree"), start with "Better way: \'...\'" giving one correct sentence, then one short question. Do not just recast with "Oh, you went..." and move on.',
     ].join('\n'),
   };
 
@@ -147,6 +160,8 @@
   const langBtns = Array.from(document.querySelectorAll('.lang'));
   const installBtn = $('installBtn');
   const installLbl = $('installLbl');
+  const shareBtn = $('shareBtn');
+  const shareLbl = $('shareLbl');
   const installSheet = $('installSheet');
   const sheetTitle = $('sheetTitle');
   const sheetLead = $('sheetLead');
@@ -211,6 +226,7 @@
   let sheetOpen = false;
   let copyState = 'idle';        // idle | ok | fail
   let copyTimer = 0;
+  let shareNoticeTimer = 0;
 
   const T = () => UI[lang];
 
@@ -275,6 +291,8 @@
     speedBtn.setAttribute('aria-label', t.speedAria);
     installLbl.textContent = t.install;
     installBtn.setAttribute('aria-label', t.installAria);
+    shareLbl.textContent = t.share;
+    shareBtn.setAttribute('aria-label', t.shareAria);
     brandKoName.textContent = t.brandKoName;
     brandKoSub.textContent = t.brandKoSub;
     brandEnName.textContent = t.brandEnName;
@@ -1021,19 +1039,19 @@
     }
     openSheet();
   }
-  async function copyAddress() {
-    const url = location.href;
+  async function copyTextToClipboard(text) {
+    const value = String(text || '');
     let ok = false;
     try {
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(value);
         ok = true;
       }
     } catch (e) { ok = false; }
     if (!ok) {
       try {
         const ta = document.createElement('textarea');
-        ta.value = url;
+        ta.value = value;
         ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
         ta.style.top = '-9999px';
@@ -1042,11 +1060,17 @@
         document.body.appendChild(ta);
         ta.focus();
         ta.select();
-        ta.setSelectionRange(0, url.length);
+        ta.setSelectionRange(0, value.length);
         ok = document.execCommand('copy');
         document.body.removeChild(ta);
       } catch (e) { ok = false; }
     }
+    return ok;
+  }
+
+  async function copyAddress() {
+    const url = location.href;
+    const ok = await copyTextToClipboard(url);
     copyState = ok ? 'ok' : 'fail';
     renderSheet();
     clearTimeout(copyTimer);
@@ -1055,6 +1079,31 @@
       if (sheetOpen) { copyState = 'idle'; renderSheet(); }
     }, 2000);
     return ok;
+  }
+
+  function flashShareNotice(text, ms) {
+    setNotice(text);
+    clearTimeout(shareNoticeTimer);
+    shareNoticeTimer = setTimeout(() => {
+      shareNoticeTimer = 0;
+      if (noticeText === text) setNotice('');
+    }, ms || 2000);
+  }
+
+  async function handleShareClick() {
+    beacon('share_click');
+    const t = T();
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: t.shareTitle, text: t.shareText, url: SHARE_URL });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // 사용자가 공유 시트를 닫음
+        // 그 밖의 오류 → 복사 폴백
+      }
+    }
+    const ok = await copyTextToClipboard(SHARE_URL);
+    flashShareNotice(ok ? t.shareCopied : t.copyFail, ok ? 2000 : 2500);
   }
 
   /* ───────────────────────── PWA ───────────────────────── */
@@ -1071,6 +1120,7 @@
   stopBtn.addEventListener('click', () => { stopSession(); });
   speedBtn.addEventListener('click', toggleSpeed);
   installBtn.addEventListener('click', handleInstallClick);
+  shareBtn.addEventListener('click', () => { handleShareClick().catch(() => {}); });
   copyAddrBtn.addEventListener('click', () => { copyAddress(); });
   sheetCloseBtn.addEventListener('click', closeSheet);
   installSheet.addEventListener('click', (e) => { if (e.target === installSheet) closeSheet(); });
