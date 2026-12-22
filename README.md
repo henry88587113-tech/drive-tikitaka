@@ -1,12 +1,13 @@
-# 🚗 운전 티키타카 — 한국어·영어 핸즈프리 PWA
+# 🚗 한영 입트임 (KO·EN Speak) — 한국어·영어 말하기 훈련 PWA
 
-운전 중 **화면을 보지 않고** 쓰는 초간단 핸즈프리 티키타카 앱입니다.
+운전·산책하며 **화면을 보지 않고** 말로 훈련하는 무료 한국어·영어 AI 앱입니다. (이전 이름: 운전 티키타카 · DB 키 `drive_tikitaka`와 `?from=drive_tikitaka` 꼬리표는 호환을 위해 유지)
 로그인·게임·메뉴·광고 없이 **언어 전환 2개 + 초대형 버튼 1개 + 큰 자막**이 전부입니다. 외부 비용 ₩0.
 
 - **라이브**: https://henry88587113-tech.github.io/drive-tikitaka/
 - **앱 설치**: 화면 오른쪽 위 **`📲 앱 설치`** 버튼 1탭 → Android Chrome이면 바로 설치 팝업, 그 밖의 브라우저에서는 2줄 안내 + `주소 복사` 버튼 (이미 앱으로 실행 중이면 버튼 자동 숨김)
 - **공유**: 화면 오른쪽 위 **`📤 공유`** 1탭 → 휴대폰이면 공유 시트, PC면 링크(`?from=share`) 복사 + `링크 복사했어요! ✓` 2초 피드백
 - **하단 브랜드**: `말문클릭 한국어교육 · 영고 영어교육` — 탭하면 각 사이트가 **새 창**으로 열림 (`?from=drive_tikitaka`) · EN: `MalmoonClick Korean · YoungGo English`
+- **공유 문구**: `한영 입트임 (KO·EN Speak) — 운전·산책하며 말로 훈련하는 무료 한국어·영어 AI`
 
 ## 사용법
 1. `🇰🇷 한국어` 또는 `🇺🇸 English` 선택 (대화 언어 = AI 대화 + 성우 목소리 + 자막 언어)
@@ -25,7 +26,7 @@
 - **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `-20%`(0.8x) / `+0%`(1.0x) / `-25%`(0.75x))
 - **음성 인식**: 브라우저 `SpeechRecognition`(`ko-KR` / `en-US`, continuous + interim)
 - **폴백**: 성우 서버가 실패하면 브라우저 내장 `speechSynthesis`로 자동 전환 — 절대 침묵 멈춤 없음
-- **PWA**: `manifest.json` · `sw.js`(앱 셸 캐시 v5) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
+- **PWA**: `manifest.json`(`한영 입트임 · 한국어·영어 말하기 훈련` / short_name `한영 입트임`) · `sw.js`(앱 셸 캐시 v6) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
 - **방문·설치 카운터** (`beacon.js`, playon-academy Firestore REST · Firebase SDK 없음): `site_visits/drive_tikitaka` · `live_activity`(visit · start_click · install_click · share_click · leave) · `app_installs` + `app_stats/drive_tikitaka`(appinstalled · standalone) · `?from=` 유입 꼬리표. QA 봇·자동화·`?me=1` 제외.
 
 ## 한계

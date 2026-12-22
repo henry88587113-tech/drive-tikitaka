@@ -39,7 +39,24 @@ button{font-family:inherit}
   padding:max(12px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
 }
 
-/* ── 상단: 언어 전환 2개 + 우상단 작게(속도·정지) ── */
+/* ── 상단: 언어 전환 2개 + 우상단 작게(설치·공유·속도·정지) ── */
+.appname{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  margin:0 auto;
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.2px;
+  line-height:1.2;
+  color:#9fb0d6;
+  opacity:.78;
+  white-space:nowrap;
+}
+.appname-ko{color:#dfe8ff; font-weight:900}
+.appname-dot{opacity:.5}
+.appname-en{color:#8fa1ca; font-weight:800}
 .bar{
   width:100%;
   max-width:980px;
@@ -124,9 +141,9 @@ button{font-family:inherit}
 }
 
 @media (min-width:760px){
-  .bar{grid-template-columns:1fr auto 1fr; align-items:center; gap:14px}
-  .langs{grid-column:2; width:480px}
-  .side{grid-column:3}
+  .bar{display:flex; align-items:center; justify-content:center; gap:14px}
+  .langs{flex:0 1 440px; min-width:0}
+  .side{flex:0 0 auto; flex-wrap:nowrap}
   .lang{min-height:56px; font-size:19px}
   .mini{min-height:44px; font-size:14.5px}
 }
