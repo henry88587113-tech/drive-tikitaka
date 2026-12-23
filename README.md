@@ -17,7 +17,7 @@
      - 한국어로 물어도 영어로 물어도(“이거 영어로 어떻게 말해? How do I say...?”) 알아듣고, 마지막으로 고른 마이크 언어는 기기에 기억됩니다.
 2. **`🎙️ 시작`** 한 번만 누르면 끝!
    - AI 짧은 첫 인사 → 자동으로 마이크 ON (`👂 듣는 중…`)
-   - 말이 멈추고 **1.5초** 지나면 자동 전송 (`💭 …`)
+   - 말이 멈추고 **2.5초** 지나면 자동 전송 (`💭 …`)
    - 무료 AI가 짧은 구어체 대답(1~2문장) → 성우 음성 재생 (`🗣️ 말하는 중`)
    - **말로 바로 교정**: 문법·조사·어순·단어를 틀리게 말하면 `자연스럽게는 '어제 갔어요'라고 해요! 거기서 뭐 했어요?`처럼 한 번만 짧게 고쳐 주고 이어서 대화 (EN: `Better way: 'I went yesterday.' Nice! What did you eat?`)
    - 끝나면 자동으로 다시 마이크 ON → **무한 티키타카 루프**
@@ -30,7 +30,7 @@
 - **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `-20%`(0.8x) / `+0%`(1.0x) / `-25%`(0.75x)). `한+영` 모드는 대답을 한글/영문 조각으로 나누어 조각마다 맞는 목소리로 재생(병렬 요청).
 - **음성 인식**: 브라우저 `SpeechRecognition`(`ko-KR` / `en-US`, continuous + interim). `한+영` 모드는 선택한 마이크 버튼의 언어 하나로 듣습니다(웹 API 한계 — 한 번에 한 로케일).
 - **폴백**: 성우 서버가 실패하면 브라우저 내장 `speechSynthesis`로 자동 전환 — 절대 침묵 멈춤 없음
-- **PWA**: `manifest.json`(`한영 입트임 · 한국어·영어 말하기 훈련` / short_name `한영 입트임`) · `sw.js`(앱 셸 캐시 v8) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
+- **PWA**: `manifest.json`(`한영 입트임 · 한국어·영어 말하기 훈련` / short_name `한영 입트임`) · `sw.js`(앱 셸 캐시 v9) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
 - **방문·설치 카운터** (`beacon.js`, playon-academy Firestore REST · Firebase SDK 없음): `site_visits/drive_tikitaka` · `live_activity`(visit · start_click · install_click · share_click · leave) · `app_installs` + `app_stats/drive_tikitaka`(appinstalled · standalone) · `?from=` 유입 꼬리표. QA 봇·자동화·`?me=1` 제외.
 
 ## 한계

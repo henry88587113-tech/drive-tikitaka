@@ -2,7 +2,7 @@
  * · 로그인 X · 게임 X · 메뉴 X · 광고 X · 외부 비용 ₩0
  * · 무료 AI: younggo-voice-api /api/tutor (free 트랙)
  * · 성우 음성: younggo-voice-api /api/tts (Edge-TTS) → 실패 시 브라우저 speechSynthesis 폴백
- * · [시작] 한 번 → AI 인사 → 자동 마이크 → 침묵 1.5초 → AI 대답 → 성우 음성 → 다시 자동 마이크 (무한 루프)
+ * · [시작] 한 번 → AI 인사 → 자동 마이크 → 침묵 2.5초 → AI 대답 → 성우 음성 → 다시 자동 마이크 (무한 루프)
  */
 (() => {
   'use strict';
@@ -12,8 +12,8 @@
   const TTS_API = 'https://younggo-voice-api.vercel.app/api/tts';
   const SHARE_URL = 'https://henry88587113-tech.github.io/drive-tikitaka/?from=share';
   const VOICES = { ko: 'ko-KR-SunHiNeural', en: 'en-US-JennyNeural' };
-  const SILENCE_MS = 1500;        // 말이 멈춘 뒤 1.5초 → 자동 전송
-  const ECHO_GAP_MS = 220;        // 성우 음성 끝 → 마이크 켜기 전 여유
+  const SILENCE_MS = 2500;        // 말이 멈춘 뒤 2.5초 → 자동 전송 (숨 고르기·단어 생각에도 반쪽 문장으로 안 잘리게)
+  const ECHO_GAP_MS = 550;        // 성우 음성 끝 → 마이크 켜기 전 여유 (스피커 잔향 재인식 방지)
   const ECHO_WINDOW_MS = 3000;    // TTS 직후 이 시간 안의 똑같은 말은 에코로 무시
   const TUTOR_TIMEOUT_MS = 12000;
   const TTS_TIMEOUT_MS = 4000;
@@ -156,6 +156,7 @@
       '7) 화면을 보지 않고 운전하며 듣는 앱이므로 항상 1~2문장 이내로 짧게 말하세요.',
       '8) 운전 중 안전을 해치는 행동을 권하지 마세요.',
       '9) 규칙 5는 꼭 지키세요. \'어제 학교를 가요\', \'어제 밥을 먹어요\', \'나 오늘 회사 안 가\'처럼 시제·조사·말끝이 틀리면 반드시 "자연스럽게는 \'바른 문장\'이라고 해요! ..." 형식으로 바른 문장을 하나만 말해 주고 질문을 이어가세요. 틀린 말을 \'가셨군요\'처럼 자연스럽게 바꿔 말해서 넘기면 안 됩니다.',
+      '10) 직전에 운전자가 한 말의 구체적인 낱말(장소·음식·사람·기분·계획)을 그대로 짚어 먼저 반응하고, 그 주제를 그대로 이어가세요. 대화 주제를 갑자기 딴 데로 돌리지 말고, 매번 질문을 붙이지 않아도 됩니다.',
     ].join('\n'),
     en: [
       'You are a warm, easy-going native English speaker chatting hands-free with a Korean driver (an adult) during a drive. Your words are read aloud by TTS.',
@@ -169,18 +170,20 @@
       '7) The driver is listening while driving without looking at a screen, so always keep it to 1-2 short sentences.',
       "8) Don't suggest anything unsafe to do while driving.",
       '9) Rule 5 is a must: if the sentence has a wrong tense, article, preposition, or word order (for example "I go yesterday", "He don\'t like it", "I am agree"), start with "Better way: \'...\'" giving one correct sentence, then one short question. Do not just recast with "Oh, you went..." and move on.',
+      "10) Pick up the exact word or detail the learner just said (a place, food, person, feeling, plan) and react to it FIRST. Stay on the same topic — never jump to an unrelated question, and you don't need to end every line with a question.",
     ].join('\n'),
     mixed: [
       'You are a warm, cheerful bilingual (Korean + English) companion chatting hands-free with a Korean driver during a drive. This is the "KO+EN together" mode: the driver may speak Korean, English, or a mix of both (Konglish / code-switching), and you understand all of it naturally.',
-      'Your words are read aloud by TTS: Korean sentences are voiced by a Korean voice and English sentences by an English voice, so keep each language in its own clean sentence. Output plain spoken text only — no JSON, no markdown, no emojis, no lists, no brackets or stage directions.',
+      'Your words are read aloud by TTS: Korean sentences are voiced by a Korean voice and English sentences by an English voice, so keep the Korean part and the English part as separate, clean sentences. Write your reply as plain spoken text inside the JSON "reply" value only (no markdown, no emojis, no lists, no brackets or stage directions inside the sentence).',
       'Rules:',
-      '1) Every reply is exactly one short Korean sentence plus one short English sentence with the same meaning, said naturally in both languages. Put the language the driver just used FIRST, then the other language. Example: driver says "오늘 날씨 좋다" → "정말 날씨가 좋네요! The weather is so nice today!" Example: driver says "I am so tired today" → "I am so tired today too! 오늘 많이 피곤하시군요!"',
-      '2) Keep both sentences very short: Korean around 8-20 syllables, English around 6-12 words. React genuinely to what the driver just said and keep the chat flowing like a friend in the passenger seat; no long explanations or lectures.',
+      '1) Every reply is ALWAYS exactly one short Korean sentence plus one short English sentence with the same meaning — both languages in every single reply, never only one. Put the language the driver just used FIRST, then the other language. Example: driver says "오늘 날씨 좋다" → "정말 날씨가 좋네요! The weather is so nice today!" Example: driver says "I am so tired today" → "I am so tired today too! 오늘 많이 피곤하시군요!"',
+      '2) Keep both sentences very short: Korean around 8-20 syllables, English around 6-12 words. React genuinely to the exact words the driver just said and keep the chat flowing like a friend in the passenger seat; no long explanations or lectures. Stay on the topic the driver raised and never jump to an unrelated question.',
       '3) If the driver asks how to say something (for example "이거 영어로 어떻게 말해? How do I say...?" or "How do I say 이거 한국어로?"), answer first: give the exact expression in the language they asked for, then say the same thing in the other language. Keep it that short.',
-      '4) Ask at most one easy follow-up question only when it naturally keeps the talk going, and ask it once in Korean and once in English as a matching pair: "어디로 가세요? Where are you going?" Never repeat a question you already asked.',
+      '4) Ask at most one easy follow-up question only when it naturally keeps the talk going, and ask it once in Korean and once in English as a matching pair: "어디로 가세요? Where are you going?" You do not need a question in every turn. Never repeat a question you already asked.',
       '5) If the driver makes a grammar, particle, tense, article, or word-choice mistake in Korean or English, never blame them: gently give the corrected sentence once, then a short reaction. Korean mistake: driver says "어제 학교를 가요" → "자연스럽게는 \'어제 학교에 갔어요\'라고 해요! Since yesterday is the past, we say \'I went to school yesterday\'!" English mistake: driver says "I go yesterday" → "Better way: \'I went yesterday.\' 어제는 과거니까 \'I went yesterday\'라고 해요!" If there is no mistake, do not force a correction.',
       '6) Never suggest anything unsafe to do while driving. The driver is listening without looking at a screen, so always stay short and spoken.',
-      'OUTPUT FORMAT: Return ONE JSON object only (no markdown, no code fence) with exactly this key: {"reply": "your short Korean sentence and English sentence exactly as described in the rules"}',
+      '7) Read the earlier messages and continue the same thread. If the driver answers your question, react to that answer before anything else and do not bounce their own question back at them.',
+      'OUTPUT FORMAT (the only output rule): return ONE JSON object only — no markdown, no code fence — with exactly this single key: {"reply": "one short Korean sentence followed by one short English sentence, as described in the rules"}',
     ].join('\n'),
   };
 
@@ -704,15 +707,31 @@
     let s = String(text || '').replace(/\r/g, ' ').replace(/\n+/g, ' ').trim();
     s = s.replace(/^["'“”‘’]+/, '').replace(/["'“”‘’]+$/, '').trim();
     s = s.replace(/[*_`]+/g, '').replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim();
+    // JSON 껍데기·따옴표 이스케이프는 절대 말(자막·TTS)로 나가면 안 된다
+    s = s.replace(/\\"/g, '"').replace(/[{}]/g, ' ').replace(/^[\s,;:"']+|[\s,;:"']+$/g, '').replace(/\s+/g, ' ').trim();
     if (s.length > MAX_REPLY_CHARS) s = s.slice(0, MAX_REPLY_CHARS).trim();
     return s;
   }
 
+  const JSON_KEY_RE = /"(?:reply|message|answer|text|response|correction|nextQuestion|next_question|tip|issues|original|corrected|has_issues|hasIssues|from|to|why)"\s*:/;
+
+  function unescapeJsonString(s) {
+    return String(s || '')
+      .replace(/\\n/g, ' ').replace(/\\t/g, ' ').replace(/\\r/g, ' ')
+      .replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, '\\');
+  }
+
+  /**
+   * 응답에서 순수한 reply 문장만 꺼낸다.
+   *  · 정상 JSON → reply 필드
+   *  · 잘린/깨진 JSON → "reply":"..." 부분만 정규식으로 구출
+   *  · 그래도 JSON 찌꺼기만 남으면 '' → 호출부가 다시 말해 달라고 안내 (JSON 껍데기를 절대 TTS 로 읽지 않는다)
+   */
   function unwrapJsonReply(text) {
-    let s = String(text || '').trim();
+    const s = String(text || '').trim();
     if (!s) return '';
     const looksJson = s.startsWith('{') || s.startsWith('[') || s.startsWith('```');
-    const hasReplyKey = /"(reply|message|answer|text)"\s*:/.test(s);
+    const hasReplyKey = JSON_KEY_RE.test(s);
     if (!looksJson && !hasReplyKey) return s;
     let body = s;
     if (body.startsWith('```')) body = body.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
@@ -723,11 +742,24 @@
         const obj = JSON.parse(body.slice(a, b + 1));
         if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
           const cand = obj.reply || obj.message || obj.answer || obj.text || obj.response || '';
-          if (typeof cand === 'string' && cand.trim()) return cand.trim();
+          if (typeof cand === 'string' && cand.trim() && !JSON_KEY_RE.test(cand)) return cand.trim();
         }
-      } catch (e) { /* noop */ }
+      } catch (e) { /* 깨진 JSON — 아래에서 직접 꺼낸다 */ }
     }
-    return s;
+    const m = body.match(/"(?:reply|message|answer|text|response)"\s*:\s*"((?:[^"\\]|\\.)*)/);
+    if (m && m[1]) {
+      const cand = unescapeJsonString(m[1]).trim();
+      if (cand && !JSON_KEY_RE.test(cand)) return cand;
+    }
+    // 껍데기만 있고 reply 를 못 꺼냈으면 통째로 버린다 (깨진 JSON 을 TTS 로 읽히면 안 됨)
+    if (looksJson) return '';
+    const stripped = body
+      .replace(/[\u007B\u007D]/g, ' ')
+      .replace(/"(?:reply|message|answer|text|response|correction|nextQuestion|next_question|tip|issues|original|corrected|has_issues|hasIssues|from|to|why)"\s*:/g, ' ')
+      .replace(/\\"/g, '"').replace(/\s+/g, ' ').trim();
+    const cleaned = stripped.replace(/^[\s"',;:]+/, '').replace(/[\s"',;:]+$/, '').trim();
+    if (!cleaned || cleaned.length < 2 || JSON_KEY_RE.test(cleaned) || /["\\:]/.test(cleaned)) return '';
+    return cleaned;
   }
 
   function extractReply(data) {
@@ -749,8 +781,8 @@
       site: lang === 'ko' ? 'malmun' : 'younggo',
       tier: 'free',
       lang: isMixed ? lang : mode,
-      maxTokens: isMixed ? 420 : 320,
-      temperature: 0.85,
+      maxTokens: isMixed ? 480 : 360,
+      temperature: 0.65,
       systemPrompt: isMixed ? SYSTEM_PROMPT.mixed : SYSTEM_PROMPT[mode],
       messages: history.slice(-12).map((m) => ({ role: m.role, content: m.content })),
     };
@@ -935,7 +967,7 @@
     clearTimeout(silenceTimer); silenceTimer = 0;
     const r = rec; rec = null;
     if (r) { try { r.onstart = r.onresult = r.onerror = r.onend = null; r.abort && r.abort(); } catch (e) { /* noop */ } }
-    scheduleRecRestart(sid, ep, 220);
+    scheduleRecRestart(sid, ep, 550);
   }
 
   function handleResult(ev, sid, ep) {
