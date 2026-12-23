@@ -18,10 +18,14 @@
   const TUTOR_TIMEOUT_MS = 12000;
   const TTS_TIMEOUT_MS = 4000;
   const MAX_HISTORY = 16;
-  const MAX_REPLY_CHARS = 260;
+  const MAX_REPLY_CHARS = 280;
   const MAX_TTS_CHARS = 450;
-  const LS_LANG = 'dt_lang_v1';
+  const LS_LANG = 'dt_lang_v1';      // 화면 언어 ko|en
+  const LS_MODE = 'dt_mode_v1';      // 대화 모드 ko|en|mixed (한+영 같이)
+  const LS_MIX_REC = 'dt_mix_rec_v1'; // 한+영 모드에서 지금 듣는 마이크 ko|en
   const LS_RATE = 'dt_rate_v2';
+  const HANGUL_RE = /[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF]/;
+  const LATIN_RE = /[A-Za-z]/;
   const RATES = [0.8, 1, 0.75];   // 초보자 기본 0.8x → 1.0x → 0.75x 순환
   const DEFAULT_RATE = 0.8;
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]/gu;
@@ -59,7 +63,17 @@
       whoMe: '🎙️ 내가 한 말',
       whoAi: '🗣️ AI',
       idleHint: '시작을 누르고 편하게 이야기하세요',
+      idleHintMixed: '시작을 누르고 한국어·영어 아무 말이나 하세요',
       greet: '안녕하세요! 운전길에 오늘은 무슨 이야기를 해 볼까요?',
+      greetMixed: '안녕하세요! 한국어로도 영어로도 편하게 말 걸어 주세요. Hi! Talk to me in Korean or in English — whichever is easier.',
+      tutorFailMixed: '잠깐 연결이 좀 불안정해요. 다시 한 번 말해 주세요. Sorry, the connection dropped — could you say that again?',
+      mixBtn: '한+영',
+      mixAria: '한국어와 영어 함께 말하기',
+      micGroupAria: '말하는 언어 고르기',
+      micKo: '한국어로 말하기',
+      micEn: '영어로 말하기',
+      listenKoSub: '한국어로 듣는 중',
+      listenEnSub: '영어로 듣는 중',
       micDenied: '마이크 권한이 필요해요. 주소창의 🔒에서 마이크를 허용해 주세요.',
       micNetwork: '음성 인식 연결이 잠시 끊겼어요. 다시 듣고 있어요…',
       micError: '마이크를 잠시 쓸 수 없어요. 다시 듣고 있어요…',
@@ -73,7 +87,7 @@
       },
     },
     en: {
-      docTitle: 'KO·EN Speak · 한영 입트임',
+      docTitle: 'KO·EN Speak — Korean & English Talking',
       stop: 'Stop',
       speedAria: 'Speaking speed',
       install: 'Install',
@@ -103,7 +117,17 @@
       whoMe: '🎙️ You',
       whoAi: '🗣️ AI',
       idleHint: 'Tap start and just talk — no need to look at the screen',
+      idleHintMixed: 'Tap start — speak Korean or English, whichever you like',
       greet: 'Hey there! What should we chat about on this drive?',
+      greetMixed: 'Hi! Talk to me in Korean or in English — whichever is easier. 안녕하세요! 한국어로도 영어로도 편하게 말 걸어 주세요.',
+      tutorFailMixed: 'Sorry, the connection dropped — could you say that again? 잠깐 연결이 좀 불안정해요. 다시 한 번 말해 주세요.',
+      mixBtn: 'KO+EN',
+      mixAria: 'Speak Korean and English together',
+      micGroupAria: 'Speaking language',
+      micKo: 'Speak Korean',
+      micEn: 'Speak English',
+      listenKoSub: 'Listening in Korean',
+      listenEnSub: 'Listening in English',
       micDenied: 'Microphone permission is needed. Allow the microphone from the 🔒 in the address bar.',
       micNetwork: 'Speech recognition dropped for a moment. Listening again…',
       micError: 'The microphone is unavailable for a moment. Listening again…',
@@ -146,6 +170,18 @@
       "8) Don't suggest anything unsafe to do while driving.",
       '9) Rule 5 is a must: if the sentence has a wrong tense, article, preposition, or word order (for example "I go yesterday", "He don\'t like it", "I am agree"), start with "Better way: \'...\'" giving one correct sentence, then one short question. Do not just recast with "Oh, you went..." and move on.',
     ].join('\n'),
+    mixed: [
+      'You are a warm, cheerful bilingual (Korean + English) companion chatting hands-free with a Korean driver during a drive. This is the "KO+EN together" mode: the driver may speak Korean, English, or a mix of both (Konglish / code-switching), and you understand all of it naturally.',
+      'Your words are read aloud by TTS: Korean sentences are voiced by a Korean voice and English sentences by an English voice, so keep each language in its own clean sentence. Output plain spoken text only — no JSON, no markdown, no emojis, no lists, no brackets or stage directions.',
+      'Rules:',
+      '1) Every reply is exactly one short Korean sentence plus one short English sentence with the same meaning, said naturally in both languages. Put the language the driver just used FIRST, then the other language. Example: driver says "오늘 날씨 좋다" → "정말 날씨가 좋네요! The weather is so nice today!" Example: driver says "I am so tired today" → "I am so tired today too! 오늘 많이 피곤하시군요!"',
+      '2) Keep both sentences very short: Korean around 8-20 syllables, English around 6-12 words. React genuinely to what the driver just said and keep the chat flowing like a friend in the passenger seat; no long explanations or lectures.',
+      '3) If the driver asks how to say something (for example "이거 영어로 어떻게 말해? How do I say...?" or "How do I say 이거 한국어로?"), answer first: give the exact expression in the language they asked for, then say the same thing in the other language. Keep it that short.',
+      '4) Ask at most one easy follow-up question only when it naturally keeps the talk going, and ask it once in Korean and once in English as a matching pair: "어디로 가세요? Where are you going?" Never repeat a question you already asked.',
+      '5) If the driver makes a grammar, particle, tense, article, or word-choice mistake in Korean or English, never blame them: gently give the corrected sentence once, then a short reaction. Korean mistake: driver says "어제 학교를 가요" → "자연스럽게는 \'어제 학교에 갔어요\'라고 해요! Since yesterday is the past, we say \'I went to school yesterday\'!" English mistake: driver says "I go yesterday" → "Better way: \'I went yesterday.\' 어제는 과거니까 \'I went yesterday\'라고 해요!" If there is no mistake, do not force a correction.',
+      '6) Never suggest anything unsafe to do while driving. The driver is listening without looking at a screen, so always stay short and spoken.',
+      'OUTPUT FORMAT: Return ONE JSON object only (no markdown, no code fence) with exactly this key: {"reply": "your short Korean sentence and English sentence exactly as described in the rules"}',
+    ].join('\n'),
   };
 
   /* ───────────────────────── DOM ───────────────────────── */
@@ -182,9 +218,20 @@
   const brandKoLink = $('brandKoLink');
   const brandEnLink = $('brandEnLink');
   const wadizPill = $('wadizPill');
+  const mixLbl = $('mixLbl');
+  const langMixedBtn = document.querySelector('.lang[data-lang="mixed"]');
+  const micRow = $('micRow');
+  const micKo = $('micKo');
+  const micEn = $('micEn');
+  const micKoLbl = $('micKoLbl');
+  const micEnLbl = $('micEnLbl');
 
   /* ───────────────────────── 상태 ───────────────────────── */
-  let lang = loadLang();
+  let lang = loadLang();         // 화면(UI) 언어 ko|en
+  let mode = loadMode(lang);     // 대화 모드 ko|en|mixed(한+영 같이)
+  if (mode !== 'mixed') lang = mode; // 순수 모드는 화면 언어 = 대화 언어
+  let mixedRecSaved = !!loadMixedRec();
+  let mixedRec = loadMixedRec() || (lang === 'en' ? 'en' : 'ko'); // 한+영 모드에서 지금 듣는 마이크
   let rate = loadRate();
   let state = 'idle';            // idle | listening | thinking | speaking
   let sessionId = 0;             // start/stop/언어 변경마다 +1
@@ -216,7 +263,7 @@
   let silentUrl = null;
   let playCancel = null;
   let bsCancel = null;
-  let ttsAbort = null;
+  const ttsCtrls = new Set();
   let tutorAbort = null;
   const clipCache = new Map();
   const CLIP_CACHE_LIMIT = 40;
@@ -251,6 +298,14 @@
     try { const v = localStorage.getItem(LS_LANG); if (v === 'en' || v === 'ko') return v; } catch (e) { /* noop */ }
     return 'ko';
   }
+  function loadMode(fallback) {
+    try { const v = localStorage.getItem(LS_MODE); if (v === 'ko' || v === 'en' || v === 'mixed') return v; } catch (e) { /* noop */ }
+    return fallback === 'en' ? 'en' : 'ko';
+  }
+  function loadMixedRec() {
+    try { const v = localStorage.getItem(LS_MIX_REC); if (v === 'ko' || v === 'en') return v; } catch (e) { /* noop */ }
+    return '';
+  }
   function loadRate() {
     try {
       const v = parseFloat(localStorage.getItem(LS_RATE) || '');
@@ -268,6 +323,7 @@
 
   function renderSubtitle() {
     const t = T();
+    subBox.dataset.mode = mode;
     if (subtitle.who === 'user' || subtitle.who === 'ai') {
       subBox.dataset.who = subtitle.who;
       subWho.textContent = subtitle.who === 'user' ? t.whoMe : t.whoAi;
@@ -275,21 +331,35 @@
     } else {
       subBox.dataset.who = 'hint';
       subWho.textContent = '';
-      subTxt.textContent = t.idleHint;
+      subTxt.textContent = mode === 'mixed' ? t.idleHintMixed : t.idleHint;
     }
   }
 
   function render() {
     const t = T();
     document.documentElement.lang = lang;
+    document.body.dataset.mixed = mode === 'mixed' ? '1' : '0';
     document.title = t.docTitle;
-    langBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'));
+    langBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === mode ? 'true' : 'false'));
+    if (mixLbl) mixLbl.textContent = t.mixBtn;
+    if (langMixedBtn) langMixedBtn.setAttribute('aria-label', t.mixAria);
     const st = t.states[state];
     bigBtn.dataset.state = state;
     bigIco.textContent = st.ico;
     bigLbl.textContent = st.lbl;
-    bigSub.textContent = st.sub || '';
+    let subLine = st.sub || '';
+    if (mode === 'mixed' && state === 'listening') subLine = mixedRec === 'en' ? t.listenEnSub : t.listenKoSub;
+    bigSub.textContent = subLine;
     bigBtn.setAttribute('aria-label', st.lbl);
+    const showMics = mode === 'mixed' && state !== 'idle';
+    micRow.hidden = !showMics;
+    micRow.setAttribute('aria-label', t.micGroupAria);
+    micKoLbl.textContent = t.micKo;
+    micEnLbl.textContent = t.micEn;
+    micKo.setAttribute('aria-label', t.micKo);
+    micEn.setAttribute('aria-label', t.micEn);
+    micKo.setAttribute('aria-pressed', mixedRec === 'ko' ? 'true' : 'false');
+    micEn.setAttribute('aria-pressed', mixedRec === 'en' ? 'true' : 'false');
     stopLbl.textContent = t.stop;
     stopBtn.setAttribute('aria-label', t.stop);
     speedBtn.textContent = rateLabel(rate);
@@ -424,7 +494,7 @@
     const hit = cacheGetClip(key);
     if (hit) return hit;
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    ttsAbort = ctrl;
+    if (ctrl) ttsCtrls.add(ctrl);
     const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, TTS_TIMEOUT_MS);
     try {
       const res = await fetch(ttsUrl(chunk, voice), {
@@ -441,7 +511,7 @@
       return blob;
     } finally {
       clearTimeout(timer);
-      if (ttsAbort === ctrl) ttsAbort = null;
+      if (ctrl) ttsCtrls.delete(ctrl);
     }
   }
 
@@ -485,18 +555,62 @@
     });
   }
 
+  /** 한+영 모드: 문장을 글자 종류(한글/영문)에 따라 번갈아 끊어 준다. 예: "정말 좋네요! So nice today!" → ko + en */
+  function splitByLang(text) {
+    const s = String(text || '');
+    const out = [];
+    let cur = '';
+    let curLang = '';
+    const flush = () => {
+      const t = cur.trim();
+      if (t && curLang) out.push({ lang: curLang, text: t });
+      cur = '';
+      curLang = '';
+    };
+    for (const ch of s) {
+      let cls = '';
+      if (HANGUL_RE.test(ch)) cls = 'ko';
+      else if (LATIN_RE.test(ch)) cls = 'en';
+      if (!cls) { cur += ch; continue; }
+      if (!curLang) { curLang = cls; cur += ch; }
+      else if (cls === curLang) cur += ch;
+      else { flush(); curLang = cls; cur += ch; }
+    }
+    flush();
+    return out;
+  }
+
+  /** 말할 조각 목록: 순수 모드는 통째로 1개 언어, 한+영 모드는 한글/영문 조각마다 목소리를 바꾼다 */
+  function ttsSegments(text) {
+    const s = String(text || '').trim();
+    if (!s) return [];
+    if (mode !== 'mixed') return [{ lang: mode === 'en' ? 'en' : 'ko', text: s }];
+    const segs = splitByLang(s);
+    if (!segs.length) return [{ lang: lang === 'en' ? 'en' : 'ko', text: s }];
+    return segs;
+  }
+
   /** 성우 TTS 로 말한다 → 'ok' | 'failed' | 'cancelled' */
   async function neuralSpeak(text) {
     if (typeof fetch !== 'function' || typeof Audio === 'undefined') return 'failed';
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'failed';
-    const voice = VOICES[lang];
-    const chunks = chunkText(cleanForSpeech(text) || text);
-    for (let i = 0; i < chunks.length; i += 1) {
-      let blob;
-      let epAtStart = epoch;
-      try { blob = await fetchClip(chunks[i], voice); } catch (e) { return epoch !== epAtStart ? 'cancelled' : 'failed'; }
-      if (epoch !== epAtStart) return 'cancelled';
-      const played = await playClip(blob);
+    const segs = ttsSegments(text);
+    if (!segs.length) return 'failed';
+    const items = [];
+    segs.forEach((sg) => {
+      const voice = VOICES[sg.lang === 'ko' ? 'ko' : 'en'];
+      chunkText(sg.text).forEach((c) => items.push({ voice, text: c }));
+    });
+    const epAtStart = epoch;
+    const blobs = new Array(items.length);
+    try {
+      await Promise.all(items.map((it, i) => fetchClip(it.text, it.voice).then((b) => { blobs[i] = b; })));
+    } catch (e) {
+      return epoch !== epAtStart ? 'cancelled' : 'failed';
+    }
+    if (epoch !== epAtStart) return 'cancelled';
+    for (let i = 0; i < blobs.length; i += 1) {
+      const played = await playClip(blobs[i]);
       if (epoch !== epAtStart) return 'cancelled';
       if (played === 'cancelled') return 'cancelled';
       if (played !== 'ended') return 'failed';
@@ -504,30 +618,35 @@
     return 'ok';
   }
 
-  function estimateSpeechMs(text) {
-    const cps = lang === 'ko' ? 5.2 : 14;
+  function estimateSpeechMs(text, segLang) {
+    const lg = (segLang === 'ko' || segLang === 'en') ? segLang : (mode === 'mixed' ? lang : mode);
+    const cps = lg === 'ko' ? 5.2 : 14;
     return Math.max(1200, (String(text || '').length / (cps * rate)) * 1000);
   }
 
-  function pickBrowserVoice() {
+  function pickBrowserVoice(segLang) {
     try {
       const ss = window.speechSynthesis;
       if (!ss || typeof ss.getVoices !== 'function') return null;
+      const lg = (segLang === 'ko' || segLang === 'en') ? segLang : (mode === 'mixed' ? lang : mode);
       const voices = ss.getVoices() || [];
-      const want = lang === 'ko' ? 'ko' : 'en';
+      const want = lg === 'ko' ? 'ko' : 'en';
       const list = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith(want));
       if (!list.length) return null;
-      const prefer = list.find((v) => /google/i.test(v.name || '')) || list.find((v) => new RegExp(lang === 'ko' ? 'sunhi|yuna|kyuri|korean' : 'jenny|ava|samantha|us english', 'i').test(v.name || '')) || list[0];
+      const prefer = list.find((v) => /google/i.test(v.name || '')) || list.find((v) => new RegExp(lg === 'ko' ? 'sunhi|yuna|kyuri|korean' : 'jenny|ava|samantha|us english', 'i').test(v.name || '')) || list[0];
       return prefer;
     } catch (e) { return null; }
   }
 
-  /** 브라우저 내장 speechSynthesis 폴백 → 절대 침묵 멈춤 없음 */
+  /** 브라우저 내장 speechSynthesis 폴백 → 절대 침묵 멈춤 없음 (한+영 모드는 조각마다 언어 목소리) */
   function browserSpeak(text) {
     return new Promise((resolve) => {
       const ss = window.speechSynthesis;
+      const segs = ttsSegments(text);
+      if (!segs.length) segs.push({ lang: lang === 'en' ? 'en' : 'ko', text: String(text || '') });
       let done = false;
       let guard = 0;
+      let idx = 0;
       const finish = (r) => {
         if (done) return; done = true;
         clearTimeout(guard); guard = 0;
@@ -537,33 +656,41 @@
       const cancel = () => { try { ss && ss.cancel(); } catch (e) { /* noop */ } finish('cancelled'); };
       bsCancel = cancel;
       if (!ss || typeof SpeechSynthesisUtterance === 'undefined') {
-        const timer = setTimeout(() => finish('ok'), estimateSpeechMs(text));
+        const total = segs.reduce((a, sg) => a + estimateSpeechMs(sg.text, sg.lang), 0);
+        const timer = setTimeout(() => finish('ok'), total);
         bsCancel = () => { clearTimeout(timer); finish('cancelled'); };
         return;
       }
-      try {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
-        u.rate = rate;
-        u.pitch = 1;
-        u.volume = 1;
-        const v = pickBrowserVoice();
-        if (v) u.voice = v;
-        u.onend = () => finish('ok');
-        u.onerror = () => finish('error');
-        guard = setTimeout(() => finish('ok'), Math.min(30000, estimateSpeechMs(text) * 1.6 + 1500));
-        try { ss.cancel(); } catch (e) { /* noop */ }
-        ss.speak(u);
-      } catch (e) {
-        finish('error');
-      }
+      const speakNext = () => {
+        if (done) return;
+        if (idx >= segs.length) { finish('ok'); return; }
+        const sg = segs[idx]; idx += 1;
+        try {
+          const u = new SpeechSynthesisUtterance(sg.text);
+          u.lang = sg.lang === 'ko' ? 'ko-KR' : 'en-US';
+          u.rate = rate;
+          u.pitch = 1;
+          u.volume = 1;
+          const v = pickBrowserVoice(sg.lang);
+          if (v) u.voice = v;
+          u.onend = () => { clearTimeout(guard); guard = 0; speakNext(); };
+          u.onerror = () => { clearTimeout(guard); guard = 0; finish('error'); };
+          guard = setTimeout(() => { finish('ok'); }, Math.min(30000, estimateSpeechMs(sg.text, sg.lang) * 1.6 + 1500));
+          ss.speak(u);
+        } catch (e) {
+          finish('error');
+        }
+      };
+      try { ss.cancel(); } catch (e) { /* noop */ }
+      speakNext();
     });
   }
 
   function stopAudio() {
     if (playCancel) { try { playCancel(); } catch (e) { /* noop */ } playCancel = null; }
     if (bsCancel) { try { bsCancel(); } catch (e) { /* noop */ } bsCancel = null; }
-    if (ttsAbort) { try { ttsAbort.abort(); } catch (e) { /* noop */ } ttsAbort = null; }
+    ttsCtrls.forEach((c) => { try { c.abort(); } catch (e) { /* noop */ } });
+    ttsCtrls.clear();
     try { if (audioEl) { audioEl.onended = null; audioEl.onerror = null; audioEl.onloadedmetadata = null; audioEl.pause(); } } catch (e) { /* noop */ }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* noop */ }
   }
@@ -617,15 +744,17 @@
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     tutorAbort = ctrl;
     const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, TUTOR_TIMEOUT_MS);
+    const isMixed = mode === 'mixed';
     const body = {
       site: lang === 'ko' ? 'malmun' : 'younggo',
       tier: 'free',
-      lang,
-      maxTokens: 320,
+      lang: isMixed ? lang : mode,
+      maxTokens: isMixed ? 420 : 320,
       temperature: 0.85,
-      systemPrompt: SYSTEM_PROMPT[lang],
+      systemPrompt: isMixed ? SYSTEM_PROMPT.mixed : SYSTEM_PROMPT[mode],
       messages: history.slice(-12).map((m) => ({ role: m.role, content: m.content })),
     };
+    if (isMixed) body.outputMode = 'raw'; // 한+영: 지시문 그대로(기본 JSON 계약 미부착 · 우리 mixed 지시문 끝에 {"reply"} JSON 출력을 직접 지시)
     try {
       const res = await fetch(TUTOR_API, {
         method: 'POST',
@@ -680,16 +809,28 @@
   /* ───────────────────────── 마이크 (SpeechRecognition) ───────────────────────── */
   function getSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
 
-  function looksLikeEcho(text) {
-    if (!lastAiText) return false;
-    if (Date.now() - lastAiEndAt > ECHO_WINDOW_MS) return false;
-    const a = normSpeech(text);
-    const b = normSpeech(lastAiText);
+  function echoPartMatch(a, b) {
     if (!a || !b || a.length < 4) return false;
     if (a === b) return true;
     if (a.length >= 6 && a.length >= b.length * 0.5 && b.includes(a)) return true;
     const head = a.slice(0, Math.min(12, a.length));
     return a.length >= 10 && head.length >= 10 && b.includes(head);
+  }
+
+  function looksLikeEcho(text) {
+    if (!lastAiText) return false;
+    if (Date.now() - lastAiEndAt > ECHO_WINDOW_MS) return false;
+    const a = normSpeech(text);
+    if (!a || a.length < 4) return false;
+    if (echoPartMatch(a, normSpeech(lastAiText))) return true;
+    if (mode === 'mixed') {
+      // 한+영 대답은 문장마다 언어가 달라서, 문장 단위로도 에코를 걸러 낸다
+      const parts = String(lastAiText).split(/[.?!。？！\n]+/).map(normSpeech).filter(Boolean);
+      for (let i = 0; i < parts.length; i += 1) {
+        if (echoPartMatch(a, parts[i])) return true;
+      }
+    }
+    return false;
   }
 
   function cancelRecognition() {
@@ -743,7 +884,7 @@
     let r;
     try { r = new SR(); } catch (e) { recFailCount += 1; scheduleRecRestart(sid, ep); return; }
     rec = r;
-    r.lang = lang === 'ko' ? 'ko-KR' : 'en-US';
+    r.lang = recLocale();
     r.continuous = true;
     r.interimResults = true;
     r.maxAlternatives = 1;
@@ -844,7 +985,7 @@
     if (!reply) {
       stats.tutorFail += 1;
       history.pop(); // 실패한 말은 문맥에서 뺀다 (다시 말해 달라고 할 것)
-      speakAndContinue(T().tutorFailLine, sid).catch(() => {});
+      speakAndContinue(mode === 'mixed' ? T().tutorFailMixed : T().tutorFailLine, sid).catch(() => {});
       return;
     }
     stats.tutorOk += 1;
@@ -889,7 +1030,7 @@
     requestWakeLock();
     unlockAudio();
     if (history.length === 0) {
-      const greet = T().greet;
+      const greet = mode === 'mixed' ? T().greetMixed : T().greet;
       history.push({ role: 'assistant', content: greet });
       speakAndContinue(greet, sid).catch(() => {});
     } else {
@@ -923,11 +1064,18 @@
     }
   }
 
-  function setLanguage(next) {
-    if (next !== 'ko' && next !== 'en') return;
-    if (next === lang) return;
-    lang = next;
+  function setMode(next) {
+    if (next !== 'ko' && next !== 'en' && next !== 'mixed') return;
+    if (next === mode) return;
+    if (next === 'ko' || next === 'en') lang = next; // 순수 모드는 화면 언어 = 대화 언어 (mixed는 화면 언어 유지)
+    mode = next;
+    saveSetting(LS_MODE, mode);
     saveSetting(LS_LANG, lang);
+    if (mode === 'mixed' && !mixedRecSaved) {
+      mixedRecSaved = true;
+      mixedRec = lang === 'en' ? 'en' : 'ko';
+      saveSetting(LS_MIX_REC, mixedRec);
+    }
     stopSession();
     history = [];
     lastReply = '';
@@ -935,6 +1083,26 @@
     lastAiEndAt = 0;
     subtitle = { who: '', text: '' };
     render();
+  }
+
+  /** 한+영 모드의 듣는 언어(ko|en)를 고른다 — 듣는 중이면 그 언어로 바로 다시 듣는다 */
+  function setMixedRec(next) {
+    if (next !== 'ko' && next !== 'en') return;
+    if (mixedRec === next) return;
+    mixedRec = next;
+    mixedRecSaved = true;
+    saveSetting(LS_MIX_REC, mixedRec);
+    render();
+    if (mode === 'mixed' && state === 'listening') {
+      hardStop();
+      noticeText = '';
+      beginListening(sessionId);
+    }
+  }
+
+  function recLocale() {
+    if (mode === 'mixed') return mixedRec === 'en' ? 'en-US' : 'ko-KR';
+    return mode === 'ko' ? 'ko-KR' : 'en-US';
   }
 
   function toggleSpeed() {
@@ -1121,7 +1289,9 @@
   }
 
   /* ───────────────────────── 이벤트 연결 ───────────────────────── */
-  langBtns.forEach((b) => b.addEventListener('click', () => setLanguage(b.dataset.lang)));
+  langBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.lang)));
+  micKo.addEventListener('click', () => setMixedRec('ko'));
+  micEn.addEventListener('click', () => setMixedRec('en'));
   bigBtn.addEventListener('click', handleBigClick);
   stopBtn.addEventListener('click', () => { stopSession(); });
   speedBtn.addEventListener('click', toggleSpeed);
@@ -1159,6 +1329,10 @@
       return {
         state,
         lang,
+        mode,
+        mixedRec,
+        recLocale: recLocale(),
+        micRowVisible: !micRow.hidden,
         rate,
         subtitle: { who: subtitle.who, text: subtitle.text },
         notice: noticeText,
@@ -1186,6 +1360,7 @@
         btnHeight: Math.round(installBtn.getBoundingClientRect().height),
       };
     },
+    splitByLang(text) { return splitByLang(text); },
   };
 
   /* ───────────────────────── 시작 ───────────────────────── */

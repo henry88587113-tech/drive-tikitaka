@@ -39,7 +39,7 @@ button{font-family:inherit}
   padding:max(12px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom));
 }
 
-/* ── 상단: 언어 전환 2개 + 우상단 작게(설치·공유·속도·정지) ── */
+/* ── 상단: 언어 전환 3개(한국어·English·한+영) + 우상단 작게(설치·공유·속도·정지) ── */
 .appname{
   display:flex;
   align-items:center;
@@ -65,7 +65,7 @@ button{font-family:inherit}
   grid-template-columns:1fr;
   gap:8px;
 }
-.langs{display:flex; gap:10px}
+.langs{display:flex; gap:8px}
 .lang{
   flex:1 1 0;
   min-height:56px;
@@ -137,7 +137,14 @@ button{font-family:inherit}
 }
 .mini.share:active{transform:scale(.97)}
 @media (max-width:420px){
+  .langs{gap:6px}
+  .lang{padding:0 4px; gap:4px; font-size:16px}
+  .lang .flag{width:22px; height:14px}
   .mini{padding:0 10px; font-size:13.5px}
+}
+@media (max-width:360px){
+  .lang{font-size:15px; min-height:52px}
+  .lang .flag{width:20px; height:13px}
 }
 
 @media (min-width:760px){
@@ -146,6 +153,59 @@ button{font-family:inherit}
   .side{flex:0 0 auto; flex-wrap:nowrap}
   .lang{min-height:56px; font-size:19px}
   .mini{min-height:44px; font-size:14.5px}
+}
+
+/* ── 한+영 같이: 말하는 언어 마이크 2개 (한+영 모드 · 시작 후에만 보임) ── */
+.microw{
+  width:100%;
+  max-width:520px;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.mic{
+  min-height:54px;
+  padding:0 8px;
+  border-radius:16px;
+  border:2px solid var(--line);
+  background:rgba(255,255,255,.055);
+  color:var(--ink-dim);
+  font-size:16px;
+  font-weight:800;
+  letter-spacing:-.2px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .2s ease, color .2s ease, border-color .2s ease, transform .08s ease, box-shadow .2s ease;
+}
+.mic:active{transform:scale(.98)}
+.mic-flag{
+  width:22px;
+  height:15px;
+  flex:0 0 auto;
+  border-radius:3px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.35);
+  display:block;
+}
+.mic[aria-pressed="true"]{
+  background:linear-gradient(135deg,var(--listen-a),var(--listen-b));
+  color:#fff;
+  border-color:transparent;
+  box-shadow:0 8px 24px rgba(10,169,154,.38);
+}
+.mic[aria-pressed="true"]::after{
+  content:"✓";
+  font-size:14px;
+  font-weight:900;
+  margin-left:1px;
+}
+.mic:focus-visible{outline:3px solid #9fc2ff; outline-offset:4px}
+@media (max-width:420px){
+  .mic{font-size:15px; min-height:52px; gap:5px; padding:0 6px}
+  .mic-flag{width:20px; height:14px}
 }
 
 /* ── 가운데: 초대형 버튼 1개 ── */
@@ -259,6 +319,19 @@ button{font-family:inherit}
   font-weight:600;
   font-size:.82em;
   -webkit-line-clamp:2;
+}
+/* 한+영 같이: 두 언어 대답을 3줄까지 크게 보여 준다 */
+.sub[data-mode="mixed"] .txt{
+  -webkit-line-clamp:3;
+}
+.sub[data-mode="mixed"][data-who="user"] .txt{
+  -webkit-line-clamp:2;
+}
+@media (max-height:700px){
+  body[data-mixed="1"] .big{width:min(54vw, 32vh, 230px)}
+  body[data-mixed="1"] .stage{gap:8px}
+  body[data-mixed="1"] .sub[data-mode="mixed"] .txt{-webkit-line-clamp:2}
+  body[data-mixed="1"] .mic{min-height:48px}
 }
 
 /* ── 조용한 안내 1줄 ── */

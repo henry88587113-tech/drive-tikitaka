@@ -1,7 +1,7 @@
 # 🚗 한영 입트임 (KO·EN Speak) — 한국어·영어 말하기 훈련 PWA
 
 운전·산책하며 **화면을 보지 않고** 말로 훈련하는 무료 한국어·영어 AI 앱입니다. (이전 이름: 운전 티키타카 · DB 키 `drive_tikitaka`와 `?from=drive_tikitaka` 꼬리표는 호환을 위해 유지)
-로그인·게임·메뉴·광고 없이 **언어 전환 2개 + 초대형 버튼 1개 + 큰 자막**이 전부입니다. 외부 비용 ₩0.
+로그인·게임·메뉴·광고 없이 **언어 전환 3개(한국어 · English · 한+영) + 초대형 버튼 1개 + 큰 자막**이 전부입니다. 외부 비용 ₩0.
 
 - **라이브**: https://henry88587113-tech.github.io/drive-tikitaka/
 - **앱 설치**: 화면 오른쪽 위 **`📲 앱 설치`** 버튼 1탭 → Android Chrome이면 바로 설치 팝업, 그 밖의 브라우저에서는 2줄 안내 + `주소 복사` 버튼 (이미 앱으로 실행 중이면 버튼 자동 숨김)
@@ -10,7 +10,11 @@
 - **공유 문구**: `한영 입트임 (KO·EN Speak) — 운전·산책하며 말로 훈련하는 무료 한국어·영어 AI`
 
 ## 사용법
-1. `🇰🇷 한국어` 또는 `🇺🇸 English` 선택 (대화 언어 = AI 대화 + 성우 목소리 + 자막 언어)
+1. **`🇰🇷 한국어` · `🇺🇸 English` · `🇰🇷🇺🇸 한+영`** (EN UI에서는 `KO+EN`) 중 하나를 고릅니다.
+   - `한국어` / `English`: 대화 언어 = AI 대화 + 성우 목소리 + 자막 언어 (순수 모드)
+   - **`한+영 같이`**: 한국어와 영어를 섞어서 대화. AI는 매번 **짧은 한국어 1문장 + 같은 뜻의 영어 1문장**으로 대답하고, 자막에도 둘 다 크게 나오며, 성우 음성은 **한국어 문장은 `ko-KR-SunHiNeural`, 영어 문장은 `en-US-JennyNeural`**로 문장마다 자동으로 바뀝니다.
+     - **마이크 버튼 2개** (시작하면 큰 버튼 아래에 나타남): `🇰🇷 한국어로 말하기`(ko-KR) / `🇺🇸 영어로 말하기`(en-US). 웹 음성 인식(Web Speech API)은 한 번에 한 언어만 들을 수 있어서, 지금 듣는 언어를 1탭으로 바꾸면 마이크가 바로 그 언어로 다시 듣습니다(듣는 중인 버튼에 `✓`와 `한국어로 듣는 중`/`영어로 듣는 중` 표시).
+     - 한국어로 물어도 영어로 물어도(“이거 영어로 어떻게 말해? How do I say...?”) 알아듣고, 마지막으로 고른 마이크 언어는 기기에 기억됩니다.
 2. **`🎙️ 시작`** 한 번만 누르면 끝!
    - AI 짧은 첫 인사 → 자동으로 마이크 ON (`👂 듣는 중…`)
    - 말이 멈추고 **1.5초** 지나면 자동 전송 (`💭 …`)
@@ -22,11 +26,11 @@
 5. 실행 중에는 **Screen Wake Lock**으로 화면이 꺼지지 않습니다(거치대에 올려 두고 사용).
 
 ## 동작 구조 (₩0)
-- **AI 대화**: `POST https://younggo-voice-api.vercel.app/api/tutor` (무료 트랙: Groq `gpt-oss-120b` → `gpt-oss-20b` → Gemini 무료)
-- **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `-20%`(0.8x) / `+0%`(1.0x) / `-25%`(0.75x))
-- **음성 인식**: 브라우저 `SpeechRecognition`(`ko-KR` / `en-US`, continuous + interim)
+- **AI 대화**: `POST https://younggo-voice-api.vercel.app/api/tutor` (무료 트랙: Groq `gpt-oss-120b` → `gpt-oss-20b` → Gemini 무료). `한+영` 모드는 전용 한+영 지시문 + `outputMode: "raw"`(지시문 끝에 `{"reply": ...}` JSON 출력을 직접 지시)로 보냅니다.
+- **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `-20%`(0.8x) / `+0%`(1.0x) / `-25%`(0.75x)). `한+영` 모드는 대답을 한글/영문 조각으로 나누어 조각마다 맞는 목소리로 재생(병렬 요청).
+- **음성 인식**: 브라우저 `SpeechRecognition`(`ko-KR` / `en-US`, continuous + interim). `한+영` 모드는 선택한 마이크 버튼의 언어 하나로 듣습니다(웹 API 한계 — 한 번에 한 로케일).
 - **폴백**: 성우 서버가 실패하면 브라우저 내장 `speechSynthesis`로 자동 전환 — 절대 침묵 멈춤 없음
-- **PWA**: `manifest.json`(`한영 입트임 · 한국어·영어 말하기 훈련` / short_name `한영 입트임`) · `sw.js`(앱 셸 캐시 v6) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
+- **PWA**: `manifest.json`(`한영 입트임 · 한국어·영어 말하기 훈련` / short_name `한영 입트임`) · `sw.js`(앱 셸 캐시 v8) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
 - **방문·설치 카운터** (`beacon.js`, playon-academy Firestore REST · Firebase SDK 없음): `site_visits/drive_tikitaka` · `live_activity`(visit · start_click · install_click · share_click · leave) · `app_installs` + `app_stats/drive_tikitaka`(appinstalled · standalone) · `?from=` 유입 꼬리표. QA 봇·자동화·`?me=1` 제외.
 
 ## 한계
