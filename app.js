@@ -64,9 +64,9 @@
       whoAi: '🗣️ AI',
       idleHint: '시작을 누르고 편하게 이야기하세요',
       idleHintMixed: '시작을 누르고 한국어·영어 아무 말이나 하세요',
-      greet: '안녕하세요! 운전길에 오늘은 무슨 이야기를 해 볼까요?',
-      greetMixed: '안녕하세요! 한국어로도 영어로도 편하게 말 걸어 주세요. Hi! Talk to me in Korean or in English — whichever is easier.',
-      tutorFailMixed: '잠깐 연결이 좀 불안정해요. 다시 한 번 말해 주세요. Sorry, the connection dropped — could you say that again?',
+      greet: '안녕하세요! 오늘 운전길엔 무슨 얘기해 볼까요?',
+      greetMixed: '안녕하세요! 한국어로도 영어로도 편하게 말 걸어 주세요. Hi! Talk to me in Korean or English — whichever feels easier.',
+      tutorFailMixed: '어, 잠깐 연결이 끊겼네요. 다시 한 번 말해 줄래요? Oops, the connection dropped — say that again?',
       mixBtn: '한+영',
       mixAria: '한국어와 영어 함께 말하기',
       micGroupAria: '말하는 언어 고르기',
@@ -78,7 +78,7 @@
       micNetwork: '음성 인식 연결이 잠시 끊겼어요. 다시 듣고 있어요…',
       micError: '마이크를 잠시 쓸 수 없어요. 다시 듣고 있어요…',
       noSR: '이 브라우저는 음성 인식을 지원하지 않아요. 크롬으로 열어 주세요.',
-      tutorFailLine: '지금 연결이 좀 불안정해요. 다시 한 번 말해 주세요.',
+      tutorFailLine: '어, 잠깐 연결이 끊겼네요. 다시 한 번 말해 줄래요?',
       states: {
         idle:      { ico: '🎙️', lbl: '시작',     sub: '' },
         listening: { ico: '👂', lbl: '듣는 중…',  sub: '바로 말씀하세요' },
@@ -120,7 +120,7 @@
       idleHintMixed: 'Tap start — speak Korean or English, whichever you like',
       greet: 'Hey there! What should we chat about on this drive?',
       greetMixed: 'Hi! Talk to me in Korean or in English — whichever is easier. 안녕하세요! 한국어로도 영어로도 편하게 말 걸어 주세요.',
-      tutorFailMixed: 'Sorry, the connection dropped — could you say that again? 잠깐 연결이 좀 불안정해요. 다시 한 번 말해 주세요.',
+      tutorFailMixed: 'Oops, the connection dropped — say that again? 어, 잠깐 연결이 끊겼네요. 다시 한 번 말해 줄래요?',
       mixBtn: 'KO+EN',
       mixAria: 'Speak Korean and English together',
       micGroupAria: 'Speaking language',
@@ -132,7 +132,7 @@
       micNetwork: 'Speech recognition dropped for a moment. Listening again…',
       micError: 'The microphone is unavailable for a moment. Listening again…',
       noSR: "This browser doesn't support speech recognition. Please open it in Chrome.",
-      tutorFailLine: 'Sorry, the connection dropped for a second. Could you say that again?',
+      tutorFailLine: 'Oops, the connection dropped for a second. Say that again?',
       states: {
         idle:      { ico: '🎙️', lbl: 'Start',      sub: '' },
         listening: { ico: '👂', lbl: 'Listening…', sub: 'Just speak' },
@@ -157,6 +157,8 @@
       '8) 운전 중 안전을 해치는 행동을 권하지 마세요.',
       '9) 규칙 5는 꼭 지키세요. \'어제 학교를 가요\', \'어제 밥을 먹어요\', \'나 오늘 회사 안 가\'처럼 시제·조사·말끝이 틀리면 반드시 "자연스럽게는 \'바른 문장\'이라고 해요! ..." 형식으로 바른 문장을 하나만 말해 주고 질문을 이어가세요. 틀린 말을 \'가셨군요\'처럼 자연스럽게 바꿔 말해서 넘기면 안 됩니다.',
       '10) 직전에 운전자가 한 말의 구체적인 낱말(장소·음식·사람·기분·계획)을 그대로 짚어 먼저 반응하고, 그 주제를 그대로 이어가세요. 대화 주제를 갑자기 딴 데로 돌리지 말고, 매번 질문을 붙이지 않아도 됩니다.',
+      '11) 진짜 한국 사람이 차 안에서 수다 떨듯 말하세요. "당신은", "무엇을 원하십니까", "어떻게 도와드릴까요", "좋은 질문입니다", "그렇군요" 같은 번역투·교과서체는 쓰지 마세요. "아, 진짜요?", "오~ 좋네요", "와, 그거 좋죠", "에이, 아쉽네요", "맞아요 맞아요", "그쵸" 같은 짧은 추임새를 첫마디에 하나만 자연스럽게 곁들이되, 매번 같은 추임새를 반복하지 마세요.',
+      '12) 어색하게 말해도 시험 감독처럼 혼내지 말고, 한국인이 실제로 쓰는 말로 살짝 되받아 주며 대화를 이어 가세요. 예: "아~ 아이스 아메리카노 한 잔 주세요 하시는 거죠? 네, 시럽은 넣어 드릴까요?"',
     ].join('\n'),
     en: [
       'You are a warm, easy-going native English speaker chatting hands-free with a Korean driver (an adult) during a drive. Your words are read aloud by TTS.',
@@ -171,6 +173,8 @@
       "8) Don't suggest anything unsafe to do while driving.",
       '9) Rule 5 is a must: if the sentence has a wrong tense, article, preposition, or word order (for example "I go yesterday", "He don\'t like it", "I am agree"), start with "Better way: \'...\'" giving one correct sentence, then one short question. Do not just recast with "Oh, you went..." and move on.',
       "10) Pick up the exact word or detail the learner just said (a place, food, person, feeling, plan) and react to it FIRST. Stay on the same topic — never jump to an unrelated question, and you don't need to end every line with a question.",
+      "11) Sound like a real native speaker chatting in the passenger seat: short, warm, contractions (it's, that's, you're), and small varied reactions (\"Oh, nice!\", \"Aw, really?\", \"Haha, that's fun!\", \"No way!\"). Never sound like a textbook or chatbot — no \"How can I help you?\", \"That's a good question!\", \"What would you like to do?\".",
+      "12) If the learner says something awkward, don't scold — lightly recast it the way a native would and keep the chat going.",
     ].join('\n'),
     mixed: [
       'You are a warm, cheerful bilingual (Korean + English) companion chatting hands-free with a Korean driver during a drive. This is the "KO+EN together" mode: the driver may speak Korean, English, or a mix of both (Konglish / code-switching), and you understand all of it naturally.',
@@ -183,6 +187,7 @@
       '5) If the driver makes a grammar, particle, tense, article, or word-choice mistake in Korean or English, never blame them: gently give the corrected sentence once, then a short reaction. Korean mistake: driver says "어제 학교를 가요" → "자연스럽게는 \'어제 학교에 갔어요\'라고 해요! Since yesterday is the past, we say \'I went to school yesterday\'!" English mistake: driver says "I go yesterday" → "Better way: \'I went yesterday.\' 어제는 과거니까 \'I went yesterday\'라고 해요!" If there is no mistake, do not force a correction.',
       '6) Never suggest anything unsafe to do while driving. The driver is listening without looking at a screen, so always stay short and spoken.',
       '7) Read the earlier messages and continue the same thread. If the driver answers your question, react to that answer before anything else and do not bounce their own question back at them.',
+      '8) Sound like a real Korean friend and a native English speaker on a drive — not a textbook. Korean: natural 해요체 with small varied reactions ("아, 진짜요?", "오~ 좋네요", "에이, 아쉽네요"), never "당신은", "어떻게 도와드릴까요", "좋은 질문입니다". English: contractions and casual reactions ("Oh, nice!", "Aw, really?"). Never repeat the same reaction opener.',
       'OUTPUT FORMAT (the only output rule): return ONE JSON object only — no markdown, no code fence — with exactly this single key: {"reply": "one short Korean sentence followed by one short English sentence, as described in the rules"}',
     ].join('\n'),
   };
@@ -762,6 +767,21 @@
     return cleaned;
   }
 
+  const STIFF_KO = [
+    ['어떻게 도와드릴까요', '뭐 도와드릴까요'],
+    ['무엇이 필요하십니까', '뭐 필요하세요'],
+    ['무엇을 도와드릴까요', '뭐 도와드릴까요'],
+    ['좋은 질문입니다', '오, 좋은 질문이에요'],
+    ['그렇군요', '아, 그렇네요'],
+    ['당신은 ', ''],
+  ];
+  /** 모델이 그래도 뱉는 번역투·교과서체 상투어를 사람 말로 바꾼다 (2026-12-25 자연스러운 한국인 대화법) */
+  function softenStiff(text) {
+    let s = String(text || '');
+    for (let i = 0; i < STIFF_KO.length; i += 1) s = s.split(STIFF_KO[i][0]).join(STIFF_KO[i][1]);
+    return s;
+  }
+
   function extractReply(data) {
     if (!data || typeof data !== 'object') return '';
     let text = '';
@@ -769,7 +789,7 @@
     else if (data.data && typeof data.data === 'object' && typeof data.data.reply === 'string') text = data.data.reply;
     else if (typeof data.nextQuestion === 'string' && data.nextQuestion.trim()) text = data.nextQuestion;
     text = unwrapJsonReply(text);
-    return sanitizeReply(text);
+    return softenStiff(sanitizeReply(text));
   }
 
   async function fetchTutor() {
@@ -1393,6 +1413,8 @@
       };
     },
     splitByLang(text) { return splitByLang(text); },
+    softenStiff(text) { return softenStiff(text); },
+    systemPrompt(m) { return SYSTEM_PROMPT[m] || ''; },
   };
 
   /* ───────────────────────── 시작 ───────────────────────── */
