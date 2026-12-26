@@ -2160,7 +2160,7 @@
     authUser = u || null;
     if (!u) {
       if (profile && profile.uid) { profile = Object.assign({}, profile, { uid: '' }); saveProfileLocal(); }
-      if (profileStep === 'done') profileStep = profile && profile.name ? 'done' : 'login';
+      profileStep = 'login';
       renderTools();
       if (profileOpen) renderProfileSheet();
       return;
@@ -2200,7 +2200,7 @@
   /* ── 상단 도구줄 ── */
   function renderTools() {
     const t = T();
-    const signed = !!(profile && profile.name);
+    const signed = !!(profile && profile.name && profile.uid);
     loginLbl.textContent = signed ? profile.name : t.loginBtn;
     loginBtn.classList.toggle('signed', signed);
     loginBtn.setAttribute('aria-label', signed ? (t.loginAria + ' — ' + profile.name + ' / ' + (profile.org || '')) : t.loginAria);
@@ -2222,7 +2222,7 @@
   function openProfileSheet() {
     profileMsg = '';
     if (!profileStep || profileStep === 'login' || profileStep === 'done' || profileStep === 'form') {
-      profileStep = profile && profile.name ? 'done' : (authUser ? 'form' : 'login');
+      profileStep = (profile && profile.name && profile.uid) ? 'done' : (authUser ? 'form' : 'login');
     }
     profileOpen = true;
     profileSheet.hidden = false;
@@ -2241,6 +2241,12 @@
     googleLoginLbl.textContent = googleLoggingIn ? t.googleWait : t.googleLogin;
     googleLoginBtn.disabled = !!googleLoggingIn;
     setProfileMsg(profileMsg);
+    if (!profileMsg && profileStep === 'login' && profile && profile.name) {
+      // 로그아웃 상태 — 이 기기의 기록(이름·소속)이 남아 있다는 것을 알려 준다
+      profNote.textContent = lang === 'en'
+        ? ('Saved on this device: ' + profile.name + ' · ' + (profile.org || '') + ' — sign in to save to the MalmunClick admin page.')
+        : ('이 기기의 기록: ' + profile.name + ' · ' + (profile.org || '') + ' — 구글 로그인하면 말문클릭 관리자에 저장돼요.');
+    }
     profileStepLogin.hidden = profileStep !== 'login';
     profileForm.hidden = profileStep !== 'form';
     profileStepDone.hidden = profileStep !== 'done';
@@ -2253,7 +2259,7 @@
       const p = profile || {};
       profileWho.textContent = (p.org || '') + ' · ' + (p.name || '') + (p.email ? ' · ' + p.email : '');
       const st = computeTrend(sortedLogs());
-      profileStats.textContent = t.gTotal + ' ' + st.total + ' · ' + t.gToday + ' ' + st.today + ' · ' + t.gRate + ' ' + st.rate + '%' + (p.uid ? ' · ☁️ ' + (lang === 'en' ? 'Synced' : '서버에 저장 중') : ' · ' + (lang === 'en' ? 'Saved on this device' : '이 기기에만 저장'));
+      profileStats.textContent = t.gTotal + ' ' + st.total + ' · ' + t.gToday + ' ' + st.today + ' · ' + t.gRate + ' ' + st.rate + '%' + (p.uid ? ' · ☁️ ' + (lang === 'en' ? 'Saved to server' : '서버에 저장됨') : ' · ' + (lang === 'en' ? 'Saved on this device' : '이 기기에만 저장'));
     }
   }
   async function handleGoogleLogin() {
