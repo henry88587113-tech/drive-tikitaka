@@ -24,6 +24,25 @@
   const LS_MODE = 'dt_mode_v1';      // 대화 모드 ko|en|mixed (한+영 같이)
   const LS_MIX_REC = 'dt_mix_rec_v1'; // 한+영 모드에서 지금 듣는 마이크 ko|en
   const LS_RATE = 'dt_rate_v2';
+  /* 2026-12-26 v12 — 빨간색 교정 · 오답노트 · 로그인(이름·소속) · 오늘 연습 공유 · 말문클릭 관리자 연동 (₩0 · 텍스트만) */
+  const LS_LOGS = 'dt_logs_v1';            // 이 기기의 연습 기록(원문·교정문·팁 — 텍스트만, 음성 파일 없음)
+  const LS_PROFILE = 'dt_profile_v1';      // { uid, email, name, org }
+  const LS_DELETED = 'dt_deleted_v1';      // 오답노트에서 지운 기록 lid (다시 불러와도 안 살아나게)
+  const MAX_LOCAL_LOGS = 500;
+  const REMOTE_LOG_LIMIT = 500;            // Firestore 읽기 상한 (무료 Spark — 새로고침할 때만 읽음)
+  const MAX_SHARE_FIXES = 10;
+  const ORG_CHIPS = ['코리언클릭', '개인'];
+  const SHARE_PAGE_URL = 'https://henry88587113-tech.github.io/drive-tikitaka/';
+  /* 말문클릭(korean-click-flow) Firebase 프로젝트(무료 Spark) 재사용 — 말문클릭 관리자 화면이 같은 DB를 읽는다.
+     playon-academy 는 쓰지 않는다(관리자 화면과 다른 DB라 읽기 규칙·색인이 따로 필요). apiKey 는 공개 식별자. */
+  const FB_CONFIG = {
+    apiKey: 'AIzaSyClwPnSFcLPbn3-urvwyhShoa_hBb-QlRQ',
+    authDomain: 'korean-click-flow.firebaseapp.com',
+    projectId: 'korean-click-flow',
+    storageBucket: 'korean-click-flow.firebasestorage.app',
+    messagingSenderId: '471044503667',
+    appId: '1:471044503667:web:2dca350a1456265b2dd206',
+  };
   const HANGUL_RE = /[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uD7B0-\uD7FF]/;
   const LATIN_RE = /[A-Za-z]/;
   const RATES = [0.8, 1, 0.75];   // 초보자 기본 0.8x → 1.0x → 0.75x 순환
@@ -138,6 +157,55 @@
       micError: '마이크를 잠시 쓸 수 없어요. 다시 듣고 있어요…',
       noSR: '이 브라우저는 음성 인식을 지원하지 않아요. 크롬으로 열어 주세요.',
       tutorFailLine: '어, 잠깐 연결이 끊겼네요. 다시 한 번 말해 줄래요?',
+      /* v12 — 기록 · 오답 · 교정 · 공유 */
+      loginBtn: '로그인·기록',
+      loginAria: '로그인하고 기록 남기기',
+      wrongBtn: '오답',
+      wrongAria: '오답노트 열기',
+      todayShare: '오늘 공유',
+      todayShareAria: '오늘 연습 공유하기',
+      fixOrigK: '✏️ 내가 한 말',
+      fixGoodK: '✅ 자연스럽게',
+      fixGoodOk: '✅ 자연스러워요!',
+      listen: '🔊 듣기',
+      listenAria: '자연스러운 표현 듣기',
+      profileTitle: '로그인하고 기록 남기기',
+      profileLead: '구글 로그인 후 이름·소속만 넣으면 오답노트와 향상 추이가 여기와 말문클릭 관리자에 자동 저장돼요.',
+      googleLogin: '구글 로그인',
+      googleWait: '구글 창을 여는 중…',
+      profNote: '로그인 없이도 연습·오답노트는 그대로 돼요.',
+      profName: '이름',
+      profOrg: '소속',
+      profNamePh: '예: 성헌',
+      profOrgPh: '학원·학교·회사 이름을 적어 주세요',
+      profileSave: '저장하고 시작',
+      profileEdit: '이름·소속 바꾸기',
+      profileLogout: '로그아웃',
+      profileNeedName: '이름을 적어 주세요',
+      profileNeedOrg: '소속을 골라 주세요',
+      profileFirst: '이름과 소속을 넣으면 기록이 시작돼요',
+      welcomeNotice: '환영해요, {name}님! 이제 말하면 자동으로 기록돼요 ✓',
+      loginFail: '구글 로그인을 못 했어요. 다시 눌러 주세요.',
+      fbUnavailable: '지금은 로그인을 쓸 수 없어요. 인터넷을 확인해 주세요.',
+      logoutDone: '로그아웃했어요. 연습 기록은 이 기기에 남아 있어요.',
+      savedLocalOnly: '기기에 저장했어요. 서버 기록은 연결되면 다시 올라가요.',
+      todayShareCopied: '오늘 연습 기록을 복사했어요! 왓츠앱·카톡에 붙여넣으세요 ✓',
+      todayShareDone: '오늘 연습 기록을 공유했어요 ✓',
+      wrongTitle: '📕 오답노트',
+      growthTitle: '📈 내 향상 추이',
+      gTotal: '총 연습',
+      gToday: '오늘 연습',
+      gRate: '오답률',
+      treBetter: '개선',
+      treWorse: '주의',
+      treSame: '유지',
+      gNoData: '연습 4번부터 보여요',
+      prevRecent: '{a}%→{b}%',
+      reviewDone: '복습 완료',
+      deleteAria: '이 문장 삭제',
+      wrongEmpty: '아직 틀린 문장이 없어요!\n말하면 여기에 자동으로 모여요.',
+      shareBtn: '📋 오늘 연습 공유(복사)',
+      closeBtn: '닫기',
       states: {
         idle:      { ico: '🎙️', lbl: '시작',     sub: '' },
         listening: { ico: '👂', lbl: '듣는 중…',  sub: '바로 말씀하세요' },
@@ -192,6 +260,54 @@
       micError: 'The microphone is unavailable for a moment. Listening again…',
       noSR: "This browser doesn't support speech recognition. Please open it in Chrome.",
       tutorFailLine: 'Oops, the connection dropped for a second. Say that again?',
+      loginBtn: 'Sign in',
+      loginAria: 'Sign in to save your record',
+      wrongBtn: 'Review',
+      wrongAria: 'Open mistake notebook',
+      todayShare: 'Share today',
+      todayShareAria: 'Share today’s practice',
+      fixOrigK: '✏️ You said',
+      fixGoodK: '✅ More natural',
+      fixGoodOk: '✅ Perfectly natural!',
+      listen: '🔊 Listen',
+      listenAria: 'Listen to the natural sentence',
+      profileTitle: 'Sign in and keep your record',
+      profileLead: 'Sign in with Google, then enter your name and group. Your mistakes and progress are saved here and to the MalmunClick admin page.',
+      googleLogin: 'Continue with Google',
+      googleWait: 'Opening Google…',
+      profNote: 'You can keep practicing without signing in.',
+      profName: 'Name',
+      profOrg: 'Group',
+      profNamePh: 'e.g. Seongheon',
+      profOrgPh: 'Academy, school or company name',
+      profileSave: 'Save and start',
+      profileEdit: 'Change name / group',
+      profileLogout: 'Sign out',
+      profileNeedName: 'Please enter your name',
+      profileNeedOrg: 'Please choose a group',
+      profileFirst: 'Enter your name and group to start your record',
+      welcomeNotice: 'Welcome, {name}! Everything you say is now recorded ✓',
+      loginFail: 'Google sign-in did not work. Please tap again.',
+      fbUnavailable: 'Sign-in is unavailable right now. Check your connection.',
+      logoutDone: 'Signed out. Your practice record stays on this device.',
+      savedLocalOnly: 'Saved on this device. It will sync when connected.',
+      todayShareCopied: 'Today’s practice copied! Paste it into WhatsApp or KakaoTalk ✓',
+      todayShareDone: 'Today’s practice shared ✓',
+      wrongTitle: '📕 Mistake Notebook',
+      growthTitle: '📈 My Progress',
+      gTotal: 'Practices',
+      gToday: 'Today',
+      gRate: 'Error rate',
+      treBetter: 'better',
+      treWorse: 'watch',
+      treSame: 'steady',
+      gNoData: 'Shows from 4 practices',
+      prevRecent: '{a}%→{b}%',
+      reviewDone: 'Reviewed',
+      deleteAria: 'Delete this sentence',
+      wrongEmpty: 'No mistakes yet!\nWhat you say is saved here automatically.',
+      shareBtn: '📋 Share today (copy)',
+      closeBtn: 'Close',
       states: {
         idle:      { ico: '🎙️', lbl: 'Start',      sub: '' },
         listening: { ico: '👂', lbl: 'Listening…', sub: 'Just speak' },
@@ -292,6 +408,60 @@
   const micEn = $('micEn');
   const micKoLbl = $('micKoLbl');
   const micEnLbl = $('micEnLbl');
+  // v12 — 상단 도구줄·교정 카드·로그인/오답 시트
+  const loginBtn = $('loginBtn');
+  const loginLbl = $('loginLbl');
+  const wrongBtn = $('wrongBtn');
+  const wrongLbl = $('wrongLbl');
+  const wrongBadge = $('wrongBadge');
+  const todayShareBtn = $('todayShareBtn');
+  const todayShareLbl = $('todayShareLbl');
+  const fixCard = $('fixCard');
+  const fixTopOrig = $('fixTopOrig');
+  const fixOrigK = $('fixOrigK');
+  const fixMode = $('fixMode');
+  const fixOrig = $('fixOrig');
+  const fixGoodK = $('fixGoodK');
+  const fixListenBtn = $('fixListenBtn');
+  const fixGood = $('fixGood');
+  const fixTip = $('fixTip');
+  const profileSheet = $('profileSheet');
+  const profileCloseBtn = $('profileCloseBtn');
+  const profileTitle = $('profileTitle');
+  const profileLead = $('profileLead');
+  const profileStepLogin = $('profileStepLogin');
+  const googleLoginBtn = $('googleLoginBtn');
+  const googleLoginLbl = $('googleLoginLbl');
+  const profNote = $('profNote');
+  const profileForm = $('profileForm');
+  const profileEmail = $('profileEmail');
+  const profileNameLabel = $('profileNameLabel');
+  const profileName = $('profileName');
+  const profileOrgLabel = $('profileOrgLabel');
+  const orgChips = $('orgChips');
+  const profileOrgCustom = $('profileOrgCustom');
+  const profileSaveBtn = $('profileSaveBtn');
+  const profileStepDone = $('profileStepDone');
+  const profileWho = $('profileWho');
+  const profileStats = $('profileStats');
+  const profileEditBtn = $('profileEditBtn');
+  const profileLogoutBtn = $('profileLogoutBtn');
+  const wrongSheet = $('wrongSheet');
+  const wrongCloseBtn = $('wrongCloseBtn');
+  const wrongTitle = $('wrongTitle');
+  const growthTitle = $('growthTitle');
+  const gTotal = $('gTotal');
+  const gToday = $('gToday');
+  const gRate = $('gRate');
+  const gTotalLbl = $('gTotalLbl');
+  const gTodayLbl = $('gTodayLbl');
+  const gRateLbl = $('gRateLbl');
+  const gTrend = $('gTrend');
+  const gTrendSub = $('gTrendSub');
+  const wrongList = $('wrongList');
+  const wrongShareBtn = $('wrongShareBtn');
+  const wrongDoneBtn = $('wrongDoneBtn');
+  const sharePreview = $('sharePreview');
 
   /* ───────────────────────── 상태 ───────────────────────── */
   let lang = loadLang();         // 화면(UI) 언어 ko|en
@@ -309,6 +479,24 @@
   let lastReply = '';
   let lastAiText = '';
   let lastAiEndAt = 0;
+
+  // v12 — 교정·오답노트·로그인 기록
+  let logs = loadLogsLocal();       // 이 기기 연습 기록(오래된 것 → 최신 순)
+  let deletedLids = loadDeletedLids();
+  let profile = loadProfileLocal(); // { uid, email, name, org } | null
+  let authUser = null;              // Firebase Auth 사용자
+  let fb = null;                    // KoEnFB 번들(window.KoEnFBRaw.KoEnFB)
+  let fbStatus = 'off';
+  let currentFix = null;            // 지금 마이크 아래 보이는 교정 카드
+  let fixToken = 0;
+  let profileOpen = false;
+  let wrongOpen = false;
+  let profileStep = 'login';        // login | form | done
+  let googleLoggingIn = false;
+  let pendingEmail = '';
+  let orgChoice = '';
+  let shareText = '';
+  let profileMsg = '';
 
   const stats = {
     listens: 0, recStarts: 0, submits: 0, tutorOk: 0, tutorFail: 0,
@@ -446,6 +634,26 @@
     if (sheetOpen) renderSheet();
     renderSubtitle();
     renderNotice();
+    renderTools();
+    renderFixCard();
+    profileNameLabel.textContent = t.profName;
+    profileOrgLabel.textContent = t.profOrg;
+    profileName.placeholder = t.profNamePh;
+    profileOrgCustom.placeholder = t.profOrgPh;
+    profileSaveBtn.textContent = t.profileSave;
+    profileEditBtn.textContent = t.profileEdit;
+    profileLogoutBtn.textContent = t.profileLogout;
+    profileCloseBtn.setAttribute('aria-label', t.close);
+    wrongCloseBtn.setAttribute('aria-label', t.close);
+    wrongTitle.textContent = t.wrongTitle;
+    growthTitle.textContent = t.growthTitle;
+    gTotalLbl.textContent = t.gTotal;
+    gTodayLbl.textContent = t.gToday;
+    gRateLbl.textContent = t.gRate;
+    wrongShareBtn.textContent = t.shareBtn;
+    wrongDoneBtn.textContent = t.closeBtn;
+    fixListenBtn.textContent = t.listen;
+    if (profileOpen) renderProfileSheet();
   }
 
   function setState(next) { state = next; render(); }
@@ -1102,6 +1310,14 @@
       speakAndContinue(localDateReply, sid).catch(() => {});
       return;
     }
+    // v12 — 말한 문장을 무료 /api/tutor로 가볍게 검사해 마이크 바로 아래 빨간색/초록색 교정 (대답 요청과 동시에 실행)
+    const fixMode = mode;
+    fixToken += 1;
+    const myFixToken = fixToken;
+    checkSpeech(said, fixMode).then((fix) => {
+      if (myFixToken !== fixToken || !fix) return;
+      applyFix(said, fix, fixMode);
+    }).catch(() => {});
     history.push({ role: 'user', content: said });
     const reply = await fetchTutor();
     if (sid !== sessionId || ep !== epoch) return;
@@ -1205,6 +1421,8 @@
     lastAiText = '';
     lastAiEndAt = 0;
     subtitle = { who: '', text: '' };
+    fixToken += 1;
+    currentFix = null; // 언어 모드를 바꾸면 이전 교정 카드는 지운다
     render();
   }
 
@@ -1403,6 +1621,890 @@
     flashShareNotice(ok ? t.shareCopied : t.copyFail, ok ? 2000 : 2500);
   }
 
+  /* ═══════════════════════════════════════════════════════════════════
+     2026-12-26 v12 — 실시간 빨간색 교정 · 오답노트 · 내 향상 추이 ·
+     구글 로그인(이름·소속) · 오늘 연습 공유 · 말문클릭 관리자 이력 연동 (₩0 · 텍스트만)
+     ═══════════════════════════════════════════════════════════════════ */
+
+  /* ── 기기 저장 ── */
+  function loadLogsLocal() {
+    try {
+      const a = JSON.parse(localStorage.getItem(LS_LOGS) || '[]');
+      return Array.isArray(a) ? a.filter((x) => x && x.lid) : [];
+    } catch (e) { return []; }
+  }
+  function saveLogsLocal() {
+    try { localStorage.setItem(LS_LOGS, JSON.stringify(logs.slice(-MAX_LOCAL_LOGS))); } catch (e) { /* noop */ }
+  }
+  function loadDeletedLids() {
+    try {
+      const a = JSON.parse(localStorage.getItem(LS_DELETED) || '[]');
+      return Array.isArray(a) ? a.map(String) : [];
+    } catch (e) { return []; }
+  }
+  function saveDeletedLids() {
+    try { localStorage.setItem(LS_DELETED, JSON.stringify(deletedLids.slice(-400))); } catch (e) { /* noop */ }
+  }
+  function loadProfileLocal() {
+    try {
+      const p = JSON.parse(localStorage.getItem(LS_PROFILE) || 'null');
+      return p && typeof p === 'object' ? p : null;
+    } catch (e) { return null; }
+  }
+  function saveProfileLocal() {
+    try {
+      if (profile) localStorage.setItem(LS_PROFILE, JSON.stringify(profile));
+      else localStorage.removeItem(LS_PROFILE);
+    } catch (e) { /* noop */ }
+  }
+  function sortedLogs() {
+    return logs.slice().sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+  }
+  function wrongItems() { return logs.filter((l) => l && l.hasError); }
+  function unreviewedCount() { return wrongItems().filter((l) => !l.reviewed).length; }
+  function dateShort(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!m) return '';
+    const wd = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay();
+    return Number(m[2]) + '/' + Number(m[3]) + ' (' + KST_WD_KO[wd][0] + ')';
+  }
+
+  /* ── 교정 diff (원문을 낱말 단위로: 틀린 낱말만 빨간색) ── */
+  function normTok(w) {
+    return String(w || '').toLowerCase().replace(/^[^0-9a-z\uac00-\ud7a3]+|[^0-9a-z\uac00-\ud7a3]+$/g, '');
+  }
+  /** 원문 → 교정문 낱말 비교(LCS). {text, err} 조각 배열을 돌려주고, 조각을 이어 붙이면 원문 그대로다. 차이가 없으면 null */
+  function diffOriginal(original, corrected) {
+    const orig = String(original || '').trim();
+    const corr = String(corrected || '').trim();
+    if (!orig) return null;
+    const chunks = orig.match(/\S+\s*/g) || [];
+    const a = chunks.map((c) => normTok(c.trim()));
+    const b = (corr.match(/\S+/g) || []).map(normTok);
+    const n = a.length;
+    const m = b.length;
+    if (!n) return null;
+    const dp = [];
+    for (let i = 0; i <= n; i += 1) dp.push(new Int32Array(m + 1));
+    for (let i = n - 1; i >= 0; i -= 1) {
+      for (let j = m - 1; j >= 0; j -= 1) {
+        dp[i][j] = (a[i] && a[i] === b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const keep = new Array(n).fill(false);
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      if (a[i] && a[i] === b[j]) { keep[i] = true; i += 1; j += 1; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) i += 1;
+      else j += 1;
+    }
+    const err = a.map((w, k) => !!w && !keep[k]);
+    const keptCount = keep.filter(Boolean).length;
+    if (m > keptCount) { // 교정문에 끼워 넣은 말이 있으면 그 자리 앞 낱말을 표시
+      let cj = 0;
+      let lastKept = -1;
+      for (let k = 0; k < n; k += 1) {
+        if (!keep[k]) continue;
+        let pos = cj;
+        while (pos < m && !(a[k] && a[k] === b[pos])) pos += 1;
+        if (pos > cj) {
+          // 바로 이웃한 맞는 낱말 사이에만 끼워 넣음 → 앞 낱말을 표시. 이미 틀린 낱말이 사이에 있으면 그 낱말이 표시된다.
+          if (lastKept === k - 1) {
+            if (lastKept >= 0) err[lastKept] = true;
+            else err[k] = true;
+          }
+        }
+        cj = pos + 1;
+        lastKept = k;
+      }
+      if (cj < m && lastKept === n - 1) err[lastKept] = true;
+    }
+    if (!err.some(Boolean)) return null;
+    const raw = [];
+    let buf = '';
+    let bufErr = null;
+    for (let k = 0; k < n; k += 1) {
+      if (bufErr === null) bufErr = err[k];
+      if (err[k] === bufErr) buf += chunks[k];
+      else { raw.push({ text: buf, err: bufErr }); buf = chunks[k]; bufErr = err[k]; }
+    }
+    if (buf) raw.push({ text: buf, err: bufErr });
+    const out = [];
+    raw.forEach((p) => {
+      if (!p.err) { out.push(p); return; }
+      const mm = p.text.match(/^(.*?)(\s+)$/); // 빨간 밑줄은 낱말에만, 끝 공백은 빼고
+      if (mm) {
+        if (mm[1]) out.push({ text: mm[1], err: true });
+        out.push({ text: mm[2], err: false });
+      } else out.push(p);
+    });
+    return out;
+  }
+  /** 빨간 조각 앞뒤 공백은 빨간 밑줄 밖으로 뺀다 */
+  function tidyDiffParts(parts) {
+    const out = [];
+    (parts || []).forEach((p) => {
+      if (!p.err) { out.push(p); return; }
+      const m = p.text.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      if (m[1]) out.push({ text: m[1], err: false });
+      if (m[2]) out.push({ text: m[2], err: true });
+      if (m[3]) out.push({ text: m[3], err: false });
+    });
+    const merged = [];
+    out.forEach((p) => {
+      if (!p.text) return;
+      const last = merged[merged.length - 1];
+      if (last && last.err === p.err) last.text += p.text;
+      else merged.push({ text: p.text, err: p.err });
+    });
+    return merged;
+  }
+  function validDiffParts(parts, orig) {
+    if (!Array.isArray(parts) || !parts.length) return null;
+    let s = '';
+    const clean = [];
+    for (let k = 0; k < parts.length; k += 1) {
+      const p = parts[k];
+      if (!p || typeof p.text !== 'string' || !p.text) return null;
+      const er = !!(p.err || p.error || p.isError || p.wrong);
+      s += p.text;
+      clean.push({ text: p.text.slice(0, 200), err: er });
+    }
+    if (s.trim() !== String(orig || '').trim()) return null;
+    if (!clean.some((p) => p.err)) return null;
+    return tidyDiffParts(clean);
+  }
+  function cleanFixLine(v, max) {
+    let s = String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/[*_`#]+/g, '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();
+    if (s.length > max) s = s.slice(0, max).trim();
+    return s;
+  }
+  function parseAnyJson(text) {
+    const s = String(text || '').trim();
+    if (!s) return null;
+    const body = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    const a = body.indexOf('{');
+    const b = body.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    const sub = body.slice(a, b + 1);
+    try { return JSON.parse(sub); } catch (e) { /* repair */ }
+    try {
+      const fixed = sub.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/,\s*([}\]])/g, '$1');
+      return JSON.parse(fixed);
+    } catch (e2) { return null; }
+  }
+  function fixSentenceKey(s) {
+    return String(s || '').toLowerCase().replace(/[^0-9a-z\uac00-\ud7a3]+/g, '');
+  }
+  /** LLM(또는 규칙) 교정 결과를 화면·저장에 바로 쓸 수 있는 모양으로 정리 */
+  function normalizeFix(obj, original, source) {
+    const orig = String(original || '').trim();
+    let corrected = cleanFixLine(obj && (obj.corrected || obj.fix || obj.natural || obj.revised), 400) || orig;
+    let tip = cleanFixLine(obj && (obj.tip || obj.tipKo || obj.tip_ko || obj.why || obj.explanation), 90);
+    let hasError = !!(obj && (obj.hasError === true || obj.hasError === 'true' || obj.has_error === true));
+    const same = fixSentenceKey(corrected) === fixSentenceKey(orig);
+    if (same) { corrected = orig; hasError = false; } else hasError = true;
+    let diffParts = [{ text: orig, err: false }];
+    if (hasError) {
+      diffParts = validDiffParts(obj && obj.diffParts, orig) || diffOriginal(orig, corrected) || [{ text: orig, err: false }];
+      if (!diffParts.some((p) => p.err)) hasError = false;
+    }
+    if (!hasError) {
+      corrected = orig;
+      diffParts = [{ text: orig, err: false }];
+      if (!tip) tip = '완벽해요! 자연스러워요.';
+    } else if (!tip) {
+      tip = '빨간 부분만 고치면 자연스러워요!';
+    }
+    return { hasError, corrected, diffParts, tip, source: source || 'llm' };
+  }
+
+  /* ── 무료 /api/tutor 교정 검사 (tier: free, JSON {hasError, corrected, diffParts, tip}) ── */
+  const CHECK_PROMPT = [
+    'You are a kind, accurate grammar checker for a Korean learner who SPEAKS Korean or English by voice.',
+    'The learner sentence is in the user message. It came from speech recognition, so ignore tiny recognition artifacts and filler words like um/uh/어/음.',
+    'Return ONLY one JSON object — no markdown, no code fence, no extra text:',
+    '{"hasError": true or false, "corrected": "the natural corrected sentence", "diffParts": [{"text": "original piece", "err": true or false}], "tip": "one short tip"}',
+    'Rules:',
+    '- diffParts MUST rebuild the ORIGINAL learner sentence exactly when joined (same words, same order, same punctuation; do NOT fix anything in diffParts). Split it into consecutive pieces; mark "err": true ONLY on the wrong words. Everything else false.',
+    '- If nothing is wrong (or it is fine casual spoken speech), set hasError false, corrected = the original sentence, and every err false.',
+    "- corrected: fix only what is wrong, keep the learner's meaning, keep it short (about the same length). Use natural everyday spoken style (Korean 해요체 / casual English).",
+    '- tip: ONE very short Korean sentence (easy Korean, about 20 syllables) saying why, e.g. "어제 일이니까 go → went" or "장소에는 \'에\'를 붙여요". If no error, a short praise like "완벽해요!".',
+    'Return JSON only.',
+  ].join('\n');
+  function buildCheckPrompt(m) {
+    if (m === 'en') return CHECK_PROMPT + '\nThe learner sentence is ENGLISH. Check English grammar, tense, articles, prepositions and word order.';
+    if (m === 'ko') return CHECK_PROMPT + '\nThe learner sentence is KOREAN. Check Korean particles (조사), verb endings (어미), tense and honorific style (해요체).';
+    return CHECK_PROMPT + '\nThe learner sentence may be KOREAN, ENGLISH, or a MIX of both (e.g. "오늘 meeting이 있어요"). Check whichever language is wrong. Keep the parts that are right in their language.';
+  }
+  async function fetchGrammarCheck(text, m) {
+    if (typeof fetch !== 'function') return null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, 12000);
+    try {
+      const res = await fetch(TUTOR_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({
+          site: m === 'en' ? 'younggo' : 'malmun',
+          tier: 'free',
+          lang: m === 'en' ? 'en' : 'ko',
+          outputMode: 'raw',
+          maxTokens: 360,
+          temperature: 0.1,
+          systemPrompt: buildCheckPrompt(m),
+          messages: [{ role: 'user', content: String(text || '').slice(0, 500) }],
+        }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || data.ok === false) return null;
+      let obj = data.data;
+      if (!obj || typeof obj !== 'object' || typeof obj.corrected !== 'string') obj = parseAnyJson(data.reply || '');
+      if (!obj || typeof obj !== 'object' || typeof obj.corrected !== 'string') return null;
+      return obj;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* ── 규칙 기반 폴백 (LLM 오류·429·오프라인에서도 안전) ── */
+  const EN_PAST = { go: 'went', eat: 'ate', see: 'saw', have: 'had', do: 'did', make: 'made', take: 'took', get: 'got', come: 'came', run: 'ran', write: 'wrote', play: 'played', study: 'studied', watch: 'watched', meet: 'met', buy: 'bought', drink: 'drank', sleep: 'slept', work: 'worked', live: 'lived', talk: 'talked', is: 'was', are: 'were', am: 'was' };
+  const EN_PAST_BASE = { went: 'go', ate: 'eat', saw: 'see', had: 'have', did: 'do', made: 'make', took: 'take', got: 'get', came: 'come', ran: 'run', wrote: 'write', played: 'play', studied: 'study', watched: 'watch', met: 'meet', bought: 'buy', drank: 'drink', slept: 'sleep', worked: 'work', lived: 'live', talked: 'talk' };
+  const EN_3RD = { go: 'goes', want: 'wants', like: 'likes', have: 'has', do: 'does', make: 'makes', eat: 'eats', play: 'plays', come: 'comes', live: 'lives', need: 'needs', think: 'thinks', know: 'knows', take: 'takes', get: 'gets', watch: 'watches', study: 'studies', say: 'says', work: 'works' };
+  const KO_PAST = { 가요: '갔어요', 와요: '왔어요', 먹어요: '먹었어요', 봐요: '봤어요', 해요: '했어요', 사요: '샀어요', 마셔요: '마셨어요', 만나요: '만났어요', 자요: '잤어요', 일해요: '일했어요', 배워요: '배웠어요', 읽어요: '읽었어요', 써요: '썼어요', 들어요: '들었어요', 놀아요: '놀았어요', 걸어요: '걸었어요', 타요: '탔어요', 물어봐요: '물어봤어요', 시켜요: '시켰어요', 골라요: '골랐어요', 있어요: '있었어요', 없어요: '없었어요', 좋아해요: '좋아했어요', 싫어해요: '싫어했어요', 시작해요: '시작했어요', 끝나요: '끝났어요' };
+
+  function hasBatchim(word) {
+    const ch = String(word || '').slice(-1);
+    const code = ch ? ch.charCodeAt(0) : 0;
+    if (code >= 0xAC00 && code <= 0xD7A3) return (code - 0xAC00) % 28 !== 0;
+    return false;
+  }
+  function ruleCheckEn(s, tips) {
+    let out = s;
+    const past = /\b(yesterday|last\s+(night|week|month|year|weekend)|ago)\b/i.test(out);
+    out = out.replace(/\bI\s+am\s+agree\b/gi, () => { tips.push("'agree'는 동사라서 'I agree'라고 해요."); return 'I agree'; });
+    out = out.replace(/\b(didn't|didnt|did\s+not)\s+([a-z]+)\b/gi, (mm, a, b) => {
+      const base = EN_PAST_BASE[String(b).toLowerCase()];
+      if (!base) return mm;
+      tips.push("didn't 뒤에는 동사원형을 써요.");
+      return a + ' ' + base;
+    });
+    out = out.replace(/\b(He|She|It)\s+don't\b/gi, (mm, subj) => { tips.push("He/She/It 뒤에는 doesn't를 써요."); return subj + " doesn't"; });
+    out = out.replace(/\b(He|She|It)\s+are\b/gi, (mm, subj) => { tips.push("He/She/It 뒤에는 is를 써요."); return subj + ' is'; });
+    out = out.replace(/\bI\s+are\b/g, () => { tips.push("'I am' 또는 'I was'를 써요."); return 'I am'; });
+    out = out.replace(/\bYou\s+was\b/gi, (mm, subj) => { tips.push("'You were'가 맞아요."); return subj + ' were'; });
+    out = out.replace(/\b(We|They)\s+was\b/gi, (mm, subj) => { tips.push("'was' → 'were'로 써요."); return subj + ' were'; });
+    out = out.replace(/\b(He|She|It|I|You|We|They)\s+([a-z]+)\b/g, (mm, subj, verb) => {
+      const v = String(verb).toLowerCase();
+      if (past) {
+        if (EN_PAST[v] && EN_PAST[v] !== v && !/ed$/.test(v)) {
+          tips.push('어제(과거) 일이니까 동사를 과거형으로 말해요. 예: go → went');
+          return subj + ' ' + EN_PAST[v];
+        }
+        return mm;
+      }
+      if (/^(He|She|It)$/.test(subj) && EN_3RD[v]) {
+        tips.push('He/She/It 뒤에는 동사에 -s를 붙여요. 예: go → goes');
+        return subj + ' ' + EN_3RD[v];
+      }
+      return mm;
+    });
+    out = out.replace(/\ba\s+(apple|orange|egg|hour|umbrella|idea|animal|office|email|example|answer|old)\b/gi, (mm, w, off, all) => {
+      tips.push("모음 소리 앞에는 'an'을 써요. 예: an apple");
+      return (all[off] === 'A' ? 'An ' : 'an ') + w;
+    });
+    return out;
+  }
+  function ruleCheckKo(s, tips) {
+    let out = s;
+    // ① 장소 + 를/을 + 이동 동사 → 에
+    out = out.replace(/([\uac00-\ud7a3]+)(를|을)(\s*)(가요|가|갔어요|갈게요|갈 거예요|갈게|와요|와|왔어요|올게요|다녀요|다녀왔어요|떠나요|도착해요|도착했어요)(?=[\s.,!?~]|$)/g, (mm, w, p, sp, v) => {
+      tips.push("장소에는 '에'를 붙여요. 예: 학교에 가요");
+      return w + '에' + sp + v;
+    });
+    // ② 를/을 받침
+    out = out.replace(/([\uac00-\ud7a3]{1,10})(를|을)(?=[\s.,!?~]|$)/g, (mm, w, p) => {
+      const correct = hasBatchim(w) ? '을' : '를';
+      if (p === correct) return mm;
+      tips.push("앞말에 받침이 있으면 '을', 없으면 '를'을 써요.");
+      return w + correct;
+    });
+    // ③ 이예요 → 이에요
+    if (/이예요/.test(out)) {
+      out = out.replace(/이예요/g, '이에요');
+      tips.push("'이에요'가 맞아요.");
+    }
+    // ④ 되요 → 돼요 · 할께요 → 할게요 · 몇일 → 며칠
+    out = out.replace(/되요/g, '돼요');
+    out = out.replace(/께요/g, '게요');
+    out = out.replace(/몇일/g, '며칠');
+    // ⑤ 어제·지난주 같은 과거 표현 + 현재형 → 과거형
+    if (/(어제|어젯밤|지난\s?주|지난\s?달|지난해|아까|엊그제)/.test(out)) {
+      out = out.replace(/(먹어요|가요|와요|봐요|해요|사요|마셔요|만나요|자요|일해요|배워요|읽어요|써요|들어요|놀아요|걸어요|타요|물어봐요|시켜요|골라요|있어요|없어요|좋아해요|싫어해요|시작해요|끝나요)/g, (v) => {
+        const pw = KO_PAST[v];
+        if (!pw) return v;
+        tips.push('어제 일이니까 과거형으로 말해요. 예: 가요 → 갔어요');
+        return pw;
+      });
+    }
+    return out;
+  }
+  function ruleCheck(text, m) {
+    const orig = String(text || '').trim();
+    const md = (m === 'en' || m === 'ko' || m === 'mixed') ? m : mode;
+    if (!orig) return null;
+    const hasKo = HANGUL_RE.test(orig);
+    const hasEn = LATIN_RE.test(orig);
+    const tips = [];
+    let cur = orig;
+    if (md === 'en' || (md === 'mixed' && hasEn && !hasKo)) cur = ruleCheckEn(cur, tips);
+    if (md === 'ko' || (md === 'mixed' && hasKo)) cur = ruleCheckKo(cur, tips);
+    if (cur !== orig) {
+      const diff = diffOriginal(orig, cur) || [{ text: orig, err: false }];
+      return { hasError: true, corrected: cur, diffParts: diff, tip: tips[0] || '표시한 부분만 고치면 자연스러워요!', source: 'rule' };
+    }
+    return { hasError: false, corrected: orig, diffParts: [{ text: orig, err: false }], tip: '기본 점검에서는 틀린 곳이 없어요.', source: 'rule' };
+  }
+  /** 말한 문장 1개 검사: 무료 LLM → 실패하면 규칙 기반 폴백 */
+  async function checkSpeech(text, m) {
+    const said = String(text || '').trim();
+    if (!said) return null;
+    const md = (m === 'en' || m === 'ko' || m === 'mixed') ? m : mode;
+    let obj = null;
+    try { obj = await fetchGrammarCheck(said, md); } catch (e) { obj = null; }
+    if (obj) {
+      const fix = normalizeFix(obj, said, 'llm');
+      if (!fix.hasError && fix.tip === '완벽해요! 자연스러워요.') fix.tip = '완벽해요! 자연스러워요.';
+      return fix;
+    }
+    return ruleCheck(said, md);
+  }
+
+  /* ── 교정 카드 렌더 ── */
+  function renderFixCard() {
+    const t = T();
+    const f = currentFix;
+    if (!f) {
+      fixCard.hidden = true;
+      document.body.dataset.fix = '0';
+      return;
+    }
+    fixCard.hidden = false;
+    fixCard.dataset.ok = f.hasError ? '0' : '1';
+    document.body.dataset.fix = f.hasError ? '1' : '2';
+    fixTopOrig.hidden = !f.hasError;
+    fixOrig.hidden = !f.hasError;
+    fixMode.hidden = !f.hasError;
+    fixOrigK.textContent = t.fixOrigK;
+    fixGoodK.textContent = f.hasError ? t.fixGoodK : t.fixGoodOk;
+    fixMode.textContent = f.mode === 'en' ? 'EN' : f.mode === 'ko' ? 'KO' : (t.mixBtn === '한+영' ? '한+영' : 'KO+EN');
+    fixOrig.textContent = '';
+    const parts = (Array.isArray(f.diffParts) && f.diffParts.length) ? f.diffParts : [{ text: f.original, err: false }];
+    parts.forEach((p) => {
+      const sp = document.createElement('span');
+      sp.textContent = p.text;
+      if (p.err) sp.className = 'err';
+      fixOrig.appendChild(sp);
+    });
+    fixGood.textContent = f.corrected;
+    fixTip.textContent = f.tip || '';
+    fixTip.hidden = !f.tip;
+    fixListenBtn.textContent = t.listen;
+    fixListenBtn.setAttribute('aria-label', t.listenAria);
+  }
+  function clearFixCard() {
+    currentFix = null;
+    renderFixCard();
+  }
+
+  /* ── 교정 결과 저장(기기 → 로그인했으면 Firestore에도 텍스트만) ── */
+  function applyFix(original, fix, m) {
+    const ts = Date.now();
+    const lid = 'l' + ts.toString(36) + Math.random().toString(36).slice(2, 7);
+    const item = {
+      lid,
+      ts,
+      date: kstNow(ts, 0).iso,
+      mode: m,
+      original: String(original || '').trim(),
+      corrected: fix.corrected,
+      diffParts: fix.diffParts,
+      hasError: !!fix.hasError,
+      tip: fix.tip || '',
+      source: fix.source || 'llm',
+      reviewed: false,
+      synced: false,
+    };
+    logs.push(item);
+    if (logs.length > MAX_LOCAL_LOGS) logs = logs.slice(-MAX_LOCAL_LOGS);
+    saveLogsLocal();
+    currentFix = item;
+    renderFixCard();
+    renderTools();
+    if (profile && profile.uid) syncOneLog(item);
+    return item;
+  }
+
+  /* ── 교정문 듣기 (한 탭) ── */
+  async function playFixListen() {
+    const f = currentFix;
+    if (!f) return;
+    const clean = cleanForSpeech(f.corrected);
+    if (!clean) return;
+    const sid = sessionId;
+    let resume = false;
+    if (state !== 'idle') {
+      resume = true;
+      hardStop();
+    }
+    const ep = epoch;
+    setNotice('');
+    let r = 'failed';
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) r = await neuralSpeak(clean);
+    if (r === 'cancelled') return;
+    if (r !== 'ok') {
+      const fbRes = await browserSpeak(clean);
+      if (fbRes === 'cancelled') return;
+    }
+    if (ep !== epoch) return;
+    lastAiText = clean;
+    lastAiEndAt = Date.now();
+    if (resume && sid === sessionId) {
+      await sleep(ECHO_GAP_MS);
+      if (sid === sessionId && ep === epoch) beginListening(sid);
+    }
+  }
+
+  /* ── Firestore 동기화 (korean-click-flow 프로젝트 · 텍스트만 · 무료) ── */
+  async function syncOneLog(item) {
+    if (!fb || !profile || !profile.uid || !item) return false;
+    if (item.synced) return true;
+    try {
+      const id = await fb.addLog(profile.uid, item);
+      item.synced = true;
+      item._id = id || '';
+      saveLogsLocal();
+      return true;
+    } catch (e) {
+      item.synced = false;
+      return false;
+    }
+  }
+  function mergeRemoteLogs(remote) {
+    const tomb = new Set(deletedLids);
+    const byLid = new Map(logs.map((l) => [l.lid, l]));
+    (remote || []).forEach((r) => {
+      const lid = String(r.lid || r._id || '');
+      if (!lid || tomb.has(lid)) return;
+      const local = byLid.get(lid);
+      if (local) { local.synced = true; local._id = r._id || local._id || ''; return; }
+      const item = {
+        lid,
+        ts: Number(r.ts) || 0,
+        date: r.date || '',
+        mode: r.mode || 'ko',
+        original: r.original || '',
+        corrected: r.corrected || '',
+        diffParts: Array.isArray(r.diffParts) ? r.diffParts : [],
+        hasError: !!r.hasError,
+        tip: r.tip || '',
+        source: r.source || 'llm',
+        reviewed: false,
+        synced: true,
+        _id: r._id || '',
+      };
+      logs.push(item);
+      byLid.set(lid, item);
+    });
+    logs.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+    if (logs.length > MAX_LOCAL_LOGS) logs = logs.slice(-MAX_LOCAL_LOGS);
+    saveLogsLocal();
+  }
+  async function pullAndFlush(uid) {
+    if (!fb || !uid) return;
+    try {
+      const remote = await fb.loadLogs(uid, REMOTE_LOG_LIMIT);
+      mergeRemoteLogs(remote);
+    } catch (e) { /* 읽기 실패 — 기기 기록만으로 계속 */ }
+    const pending = logs.filter((l) => !l.synced);
+    for (let i = 0; i < pending.length && i < 120; i += 1) {
+      const ok = await syncOneLog(pending[i]);
+      if (!ok) break;
+    }
+    renderTools();
+    if (wrongOpen) renderWrongSheet();
+    if (profileOpen) renderProfileSheet();
+  }
+  function initFirebase() {
+    try {
+      fb = (window.KoEnFBRaw && window.KoEnFBRaw.KoEnFB) || null;
+      if (!fb || typeof fb.init !== 'function') { fb = null; fbStatus = 'off'; return; }
+      fb.init(FB_CONFIG);
+      fbStatus = 'ready';
+      try { fb.settleRedirect(); } catch (e) { /* noop */ }
+      fb.onAuth((u) => { handleAuthUser(u).catch(() => {}); });
+    } catch (e) {
+      fb = null;
+      fbStatus = 'off';
+    }
+  }
+  async function handleAuthUser(u) {
+    googleLoggingIn = false;
+    authUser = u || null;
+    if (!u) {
+      if (profile && profile.uid) { profile = Object.assign({}, profile, { uid: '' }); saveProfileLocal(); }
+      if (profileStep === 'done') profileStep = profile && profile.name ? 'done' : 'login';
+      renderTools();
+      if (profileOpen) renderProfileSheet();
+      return;
+    }
+    pendingEmail = u.email || '';
+    if (!fb) return;
+    let remote = null;
+    let remoteOk = false;
+    try { remote = await fb.getUser(u.uid); remoteOk = true; } catch (e) { remoteOk = false; }
+    if (remote && remote.name) {
+      profile = { uid: u.uid, email: u.email || remote.email || '', name: remote.name, org: remote.org || '개인' };
+      saveProfileLocal();
+      profileStep = 'done';
+      await pullAndFlush(u.uid);
+    } else if (profile && profile.name && (!profile.email || profile.email === u.email)) {
+      profile = Object.assign({}, profile, { uid: u.uid, email: u.email || profile.email });
+      saveProfileLocal();
+      try { await fb.saveProfile(u.uid, { name: profile.name, org: profile.org || '개인', email: profile.email, createdAt: true }); } catch (e) { /* noop */ }
+      profileStep = 'done';
+      await pullAndFlush(u.uid);
+    } else if (!remoteOk && profile && profile.name) {
+      profile.uid = u.uid;
+      saveProfileLocal();
+      profileStep = 'done';
+    } else {
+      profile = null;
+      saveProfileLocal();
+      profileStep = 'form';
+      orgChoice = '';
+      if (!profileOpen) openProfileSheet();
+    }
+    renderTools();
+    if (profileOpen) renderProfileSheet();
+    if (wrongOpen) renderWrongSheet();
+  }
+
+  /* ── 상단 도구줄 ── */
+  function renderTools() {
+    const t = T();
+    const signed = !!(profile && profile.name);
+    loginLbl.textContent = signed ? profile.name : t.loginBtn;
+    loginBtn.classList.toggle('signed', signed);
+    loginBtn.setAttribute('aria-label', signed ? (t.loginAria + ' — ' + profile.name + ' / ' + (profile.org || '')) : t.loginAria);
+    wrongLbl.textContent = t.wrongBtn;
+    wrongBtn.setAttribute('aria-label', t.wrongAria + ' (' + wrongItems().length + ')');
+    const n = unreviewedCount();
+    wrongBadge.hidden = n <= 0;
+    wrongBadge.textContent = n > 99 ? '99+' : String(n);
+    todayShareLbl.textContent = t.todayShare;
+    todayShareBtn.setAttribute('aria-label', t.todayShareAria);
+  }
+
+  /* ── 로그인(이름·소속) 시트 ── */
+  function setProfileMsg(msg) {
+    profileMsg = msg || '';
+    profNote.textContent = profileMsg || T().profNote;
+    profNote.classList.toggle('err', !!profileMsg);
+  }
+  function openProfileSheet() {
+    profileMsg = '';
+    if (!profileStep || profileStep === 'login' || profileStep === 'done' || profileStep === 'form') {
+      profileStep = profile && profile.name ? 'done' : (authUser ? 'form' : 'login');
+    }
+    profileOpen = true;
+    profileSheet.hidden = false;
+    renderProfileSheet();
+    try { profileCloseBtn.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+  }
+  function closeProfileSheet() {
+    if (!profileOpen) return;
+    profileOpen = false;
+    profileSheet.hidden = true;
+  }
+  function renderProfileSheet() {
+    const t = T();
+    profileTitle.textContent = t.profileTitle;
+    profileLead.textContent = t.profileLead;
+    googleLoginLbl.textContent = googleLoggingIn ? t.googleWait : t.googleLogin;
+    googleLoginBtn.disabled = !!googleLoggingIn;
+    setProfileMsg(profileMsg);
+    profileStepLogin.hidden = profileStep !== 'login';
+    profileForm.hidden = profileStep !== 'form';
+    profileStepDone.hidden = profileStep !== 'done';
+    if (profileStep === 'form') {
+      profileEmail.textContent = (authUser && authUser.email) || pendingEmail || '';
+      orgChips.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', orgChoice === c.dataset.org ? 'true' : 'false'));
+      profileOrgCustom.hidden = orgChoice !== '__custom';
+    }
+    if (profileStep === 'done') {
+      const p = profile || {};
+      profileWho.textContent = (p.org || '') + ' · ' + (p.name || '') + (p.email ? ' · ' + p.email : '');
+      const st = computeTrend(sortedLogs());
+      profileStats.textContent = t.gTotal + ' ' + st.total + ' · ' + t.gToday + ' ' + st.today + ' · ' + t.gRate + ' ' + st.rate + '%' + (p.uid ? ' · ☁️ ' + (lang === 'en' ? 'Synced' : '서버에 저장 중') : ' · ' + (lang === 'en' ? 'Saved on this device' : '이 기기에만 저장'));
+    }
+  }
+  async function handleGoogleLogin() {
+    if (googleLoggingIn) return;
+    if (!fb) { setProfileMsg(T().fbUnavailable); return; }
+    googleLoggingIn = true;
+    setProfileMsg('');
+    renderProfileSheet();
+    try {
+      const r = await fb.signInGoogle();
+      if (r && r.redirect) return;
+      // onAuthStateChanged 가 handleAuthUser 를 부른다
+    } catch (e) {
+      googleLoggingIn = false;
+      const code = (e && e.code) || '';
+      renderProfileSheet();
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') setProfileMsg(T().loginFail);
+    }
+  }
+  async function submitProfileForm(ev) {
+    if (ev) ev.preventDefault();
+    const name = String(profileName.value || '').trim();
+    let org = (orgChoice && orgChoice !== '__custom') ? orgChoice : String(profileOrgCustom.value || '').trim();
+    if (!name) { setProfileMsg(T().profileNeedName); try { profileName.focus(); } catch (e) { /* noop */ } return; }
+    if (!org) { setProfileMsg(T().profileNeedOrg); if (orgChoice === '__custom') { try { profileOrgCustom.focus(); } catch (e) { /* noop */ } } return; }
+    if (org.length > 24) org = org.slice(0, 24);
+    const email = (authUser && authUser.email) || pendingEmail || '';
+    profile = { uid: (authUser && authUser.uid) || '', email, name: name.slice(0, 20), org };
+    saveProfileLocal();
+    profileStep = 'done';
+    setProfileMsg('');
+    renderTools();
+    if (fb && profile.uid) {
+      try { await fb.saveProfile(profile.uid, { name: profile.name, org: profile.org, email, createdAt: true }); } catch (e) { flashShareNotice(T().savedLocalOnly, 3000); }
+      pullAndFlush(profile.uid).catch(() => {});
+    }
+    closeProfileSheet();
+    flashShareNotice(T().welcomeNotice.replace('{name}', profile.name), 2600);
+  }
+  async function handleProfileLogout() {
+    try { if (fb) await fb.signOutNow(); } catch (e) { /* noop */ }
+    authUser = null;
+    if (profile) { profile = Object.assign({}, profile, { uid: '' }); saveProfileLocal(); }
+    profileStep = 'login';
+    renderTools();
+    renderProfileSheet();
+    flashShareNotice(T().logoutDone, 2600);
+  }
+
+  /* ── 향상 추이 (전체 기록의 이전 절반 vs 최근 절반 오답률) ── */
+  function computeTrend(list) {
+    const arr = Array.isArray(list) ? list : [];
+    const total = arr.length;
+    const todayIso = kstNow(Date.now(), 0).iso;
+    const today = arr.filter((l) => l.date === todayIso).length;
+    const errors = arr.filter((l) => l.hasError).length;
+    const rate = total ? Math.round((errors / total) * 100) : 0;
+    let prev = null;
+    let recent = null;
+    let delta = null;
+    let trend = 'same';
+    if (total >= 4) {
+      const half = Math.floor(total / 2);
+      const a = arr.slice(0, half);
+      const b = arr.slice(total - half);
+      prev = Math.round((a.filter((l) => l.hasError).length / a.length) * 100);
+      recent = Math.round((b.filter((l) => l.hasError).length / b.length) * 100);
+      delta = recent - prev;
+      trend = delta <= -5 ? 'better' : delta >= 5 ? 'worse' : 'same';
+    }
+    return { total, today, errors, rate, prev, recent, delta, trend };
+  }
+
+  /* ── 오답노트 시트 ── */
+  function openWrongSheet() {
+    wrongOpen = true;
+    wrongSheet.hidden = false;
+    renderWrongSheet();
+    try { wrongCloseBtn.focus({ preventScroll: true }); } catch (e) { /* noop */ }
+  }
+  function closeWrongSheet() {
+    if (!wrongOpen) return;
+    wrongOpen = false;
+    wrongSheet.hidden = true;
+  }
+  function toggleReviewed(lid) {
+    const it = logs.find((l) => l.lid === lid);
+    if (!it) return;
+    it.reviewed = !it.reviewed;
+    saveLogsLocal();
+    renderTools();
+    renderWrongSheet();
+  }
+  function deleteLog(lid) {
+    logs = logs.filter((l) => l.lid !== lid);
+    if (deletedLids.indexOf(lid) === -1) deletedLids.push(lid);
+    saveDeletedLids();
+    saveLogsLocal();
+    renderTools();
+    renderWrongSheet();
+  }
+  function buildWrongItem(it) {
+    const t = T();
+    const el = document.createElement('div');
+    el.className = 'witem' + (it.reviewed ? ' done' : '');
+    el.dataset.lid = it.lid;
+    const meta = document.createElement('div');
+    meta.className = 'wmeta';
+    const d = document.createElement('span');
+    d.textContent = dateShort(it.date || kstNow(it.ts || Date.now(), 0).iso);
+    const m = document.createElement('span');
+    m.className = 'wmode';
+    m.textContent = it.mode === 'en' ? 'EN' : it.mode === 'ko' ? 'KO' : (lang === 'en' ? 'KO+EN' : '한+영');
+    const chk = document.createElement('button');
+    chk.type = 'button';
+    chk.className = 'wcheck';
+    chk.setAttribute('aria-pressed', it.reviewed ? 'true' : 'false');
+    chk.textContent = (it.reviewed ? '✓ ' : '') + t.reviewDone;
+    chk.addEventListener('click', () => toggleReviewed(it.lid));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'wdel';
+    del.textContent = '🗑';
+    del.setAttribute('aria-label', t.deleteAria);
+    del.addEventListener('click', () => deleteLog(it.lid));
+    meta.appendChild(d);
+    meta.appendChild(m);
+    meta.appendChild(chk);
+    meta.appendChild(del);
+    const orig = document.createElement('div');
+    orig.className = 'worig';
+    const parts = (Array.isArray(it.diffParts) && it.diffParts.length) ? it.diffParts : (diffOriginal(it.original, it.corrected) || [{ text: it.original, err: false }]);
+    parts.forEach((p) => {
+      const sp = document.createElement('span');
+      sp.textContent = p.text;
+      if (p.err) sp.className = 'err';
+      orig.appendChild(sp);
+    });
+    const good = document.createElement('div');
+    good.className = 'wgood';
+    good.textContent = it.corrected;
+    el.appendChild(meta);
+    el.appendChild(orig);
+    el.appendChild(good);
+    if (it.tip) {
+      const tip = document.createElement('div');
+      tip.className = 'wtip';
+      tip.textContent = '💡 ' + it.tip;
+      el.appendChild(tip);
+    }
+    return el;
+  }
+  function renderWrongSheet() {
+    const t = T();
+    const arr = sortedLogs();
+    const st = computeTrend(arr);
+    wrongTitle.textContent = t.wrongTitle;
+    growthTitle.textContent = t.growthTitle;
+    gTotal.textContent = String(st.total);
+    gToday.textContent = String(st.today);
+    gRate.textContent = st.rate + '%';
+    gTotalLbl.textContent = t.gTotal;
+    gTodayLbl.textContent = t.gToday;
+    gRateLbl.textContent = t.gRate;
+    gTrend.classList.remove('better', 'worse', 'same');
+    if (st.prev === null) {
+      gTrend.textContent = '→ ' + t.treSame;
+      gTrend.classList.add('same');
+      gTrendSub.textContent = t.gNoData;
+    } else {
+      gTrend.textContent = (st.trend === 'better' ? '↓ ' : st.trend === 'worse' ? '↑ ' : '→ ') + (st.trend === 'better' ? t.treBetter : st.trend === 'worse' ? t.treWorse : t.treSame);
+      gTrend.classList.add(st.trend);
+      gTrendSub.textContent = t.prevRecent.replace('{a}', st.prev).replace('{b}', st.recent);
+    }
+    wrongList.textContent = '';
+    const items = arr.filter((l) => l.hasError).reverse();
+    if (!items.length) {
+      const em = document.createElement('div');
+      em.className = 'wempty';
+      em.textContent = t.wrongEmpty;
+      wrongList.appendChild(em);
+    } else {
+      items.forEach((it) => wrongList.appendChild(buildWrongItem(it)));
+    }
+    if (shareText) {
+      sharePreview.hidden = false;
+      sharePreview.textContent = shareText;
+    } else {
+      sharePreview.hidden = true;
+      sharePreview.textContent = '';
+    }
+    wrongShareBtn.textContent = t.shareBtn;
+    wrongDoneBtn.textContent = t.closeBtn;
+  }
+
+  /* ── 오늘 연습 공유(복사) ── */
+  function buildTodayShareText() {
+    const now = kstNow(Date.now(), 0);
+    const todayLogs = logs.filter((l) => l.date === now.iso);
+    const errs = todayLogs.filter((l) => l.hasError);
+    const name = (profile && profile.name) || (lang === 'en' ? '(no name)' : '이름 없음');
+    const org = (profile && profile.org) || (lang === 'en' ? '(no group)' : '소속 없음');
+    const lines = [];
+    lines.push(lang === 'en' ? '🎙️ KO·EN Speak — today’s practice' : '🎙️ 한영 입트임 · 오늘 연습 기록');
+    lines.push((lang === 'en' ? 'Name: ' : '이름: ') + name + ' / ' + (lang === 'en' ? 'Group: ' : '소속: ') + org);
+    lines.push((lang === 'en' ? 'Date: ' : '날짜: ') + now.iso + ' (' + KST_WD_KO[now.wd] + ')');
+    lines.push(lang === 'en' ? ('Practiced: ' + todayLogs.length + ' · Mistakes: ' + errs.length) : ('오늘 연습: ' + todayLogs.length + '회 · 오답: ' + errs.length + '개'));
+    if (errs.length) {
+      lines.push('');
+      lines.push(lang === 'en' ? ('✏️ Today’s corrections (' + Math.min(errs.length, MAX_SHARE_FIXES) + ')') : ('✏️ 오늘의 교정 (' + Math.min(errs.length, MAX_SHARE_FIXES) + '개)'));
+      errs.slice(-MAX_SHARE_FIXES).forEach((it, i) => {
+        lines.push((i + 1) + '. ' + it.original);
+        lines.push('   → ' + it.corrected);
+        if (it.tip) lines.push('   💡 ' + it.tip);
+      });
+    } else if (todayLogs.length) {
+      lines.push('');
+      lines.push(lang === 'en' ? '✅ No mistakes today!' : '✅ 오늘은 틀린 문장이 없었어요!');
+    } else {
+      lines.push('');
+      lines.push(lang === 'en' ? '(No practice recorded today yet)' : '(아직 오늘 연습 기록이 없어요)');
+    }
+    lines.push('');
+    lines.push('한영 입트임 · KO·EN Speak → ' + SHARE_PAGE_URL);
+    return lines.join('\n');
+  }
+  async function handleTodayShare() {
+    const text = buildTodayShareText();
+    shareText = text;
+    if (wrongOpen) {
+      sharePreview.hidden = false;
+      sharePreview.textContent = text;
+    }
+    let copied = false;
+    try { copied = await copyTextToClipboard(text); } catch (e) { copied = false; }
+    let shared = false;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: T().shareTitle, text });
+        shared = true;
+      } catch (e) {
+        if (e && e.name === 'AbortError') shared = true;
+      }
+    }
+    if (copied && shared) flashShareNotice(T().todayShareDone, 2600);
+    else if (copied) flashShareNotice(T().todayShareCopied, 2600);
+    else if (shared) flashShareNotice(T().todayShareDone, 2600);
+    else flashShareNotice(T().copyFail, 2800);
+    return copied || shared;
+  }
+
   /* ───────────────────────── PWA ───────────────────────── */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
@@ -1413,6 +2515,35 @@
 
   /* ───────────────────────── 이벤트 연결 ───────────────────────── */
   langBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.lang)));
+  // v12 — 기록 · 교정 · 오답노트 · 공유
+  loginBtn.addEventListener('click', () => openProfileSheet());
+  wrongBtn.addEventListener('click', () => openWrongSheet());
+  todayShareBtn.addEventListener('click', () => { handleTodayShare().catch(() => {}); });
+  fixListenBtn.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); playFixListen().catch(() => {}); });
+  googleLoginBtn.addEventListener('click', () => { handleGoogleLogin().catch(() => {}); });
+  profileForm.addEventListener('submit', (e) => { submitProfileForm(e).catch(() => {}); });
+  profileCloseBtn.addEventListener('click', closeProfileSheet);
+  profileSheet.addEventListener('click', (e) => { if (e.target === profileSheet) closeProfileSheet(); });
+  profileEditBtn.addEventListener('click', () => {
+    const p = profile || {};
+    profileName.value = p.name || '';
+    orgChoice = ORG_CHIPS.indexOf(p.org) !== -1 ? p.org : (p.org ? '__custom' : '');
+    profileOrgCustom.value = orgChoice === '__custom' ? (p.org || '') : '';
+    profileStep = 'form';
+    setProfileMsg('');
+    renderProfileSheet();
+    try { profileName.focus(); } catch (e) { /* noop */ }
+  });
+  profileLogoutBtn.addEventListener('click', () => { handleProfileLogout().catch(() => {}); });
+  orgChips.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+    orgChoice = c.dataset.org || '';
+    renderProfileSheet();
+    if (orgChoice === '__custom') { try { profileOrgCustom.focus(); } catch (e) { /* noop */ } }
+  }));
+  wrongCloseBtn.addEventListener('click', closeWrongSheet);
+  wrongDoneBtn.addEventListener('click', closeWrongSheet);
+  wrongSheet.addEventListener('click', (e) => { if (e.target === wrongSheet) closeWrongSheet(); });
+  wrongShareBtn.addEventListener('click', () => { handleTodayShare().catch(() => {}); });
   micKo.addEventListener('click', () => setMixedRec('ko'));
   micEn.addEventListener('click', () => setMixedRec('en'));
   bigBtn.addEventListener('click', handleBigClick);
@@ -1423,7 +2554,12 @@
   copyAddrBtn.addEventListener('click', () => { copyAddress(); });
   sheetCloseBtn.addEventListener('click', closeSheet);
   installSheet.addEventListener('click', (e) => { if (e.target === installSheet) closeSheet(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (sheetOpen) closeSheet();
+    else if (profileOpen) closeProfileSheet();
+    else if (wrongOpen) closeWrongSheet();
+  });
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
@@ -1489,9 +2625,23 @@
     kstPromptBlock() { return kstPromptBlock(); },
     isDateQuestion(text) { return isDateQuestion(text); },
     buildDateReply(text, m) { return buildDateReply(text, m || mode); },
+    // v12 — 교정·오답노트·기록
+    getFix() { return currentFix ? JSON.parse(JSON.stringify(currentFix)) : null; },
+    getLogs() { return logs.map((l) => Object.assign({}, l)); },
+    getProfile() { return profile ? Object.assign({}, profile) : null; },
+    getTrend() { return computeTrend(sortedLogs()); },
+    getFbState() { return { hasFb: !!fb, fbStatus, auth: authUser ? { uid: authUser.uid, email: authUser.email } : null, profile, profileStep, profileOpen, wrongOpen }; },
+    buildShareText() { return buildTodayShareText(); },
+    checkSpeech(text, m) { return checkSpeech(text, m || mode); },
+    ruleCheck(text, m) { return ruleCheck(text, m || mode); },
+    diffOriginal(orig, corr) { return diffOriginal(orig, corr); },
+    applyFix(original, fix, m) { return applyFix(original, fix || normalizeFix({}, original, 'test'), m || mode); },
+    testSay(text) { return checkSpeech(text, mode).then((fix) => { if (fix) applyFix(text, fix, mode); return fix; }); },
+    openWrongSheet, closeWrongSheet, openProfileSheet, closeProfileSheet,
   };
 
   /* ───────────────────────── 시작 ───────────────────────── */
+  initFirebase();
   render();
   updateInstallBtn();
   registerServiceWorker();

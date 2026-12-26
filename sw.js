@@ -1,10 +1,11 @@
 /* 운전 티키타카 — Service Worker (앱 셸 오프라인 캐시 · 외부 API는 건드리지 않음) */
-const CACHE = 'drive-tikitaka-v11-2026-12-26';
+const CACHE = 'drive-tikitaka-v12-2026-12-26';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './fb.js',
   './beacon.js',
   './manifest.json',
   './icon-192.png',

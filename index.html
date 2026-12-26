@@ -14,7 +14,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./styles.css?v=10">
+<link rel="stylesheet" href="./styles.css?v=12">
 </head>
 <body>
 <div class="app">
@@ -33,12 +33,32 @@
     </div>
   </header>
 
+  <div class="toolrow" role="group" aria-label="기록 · 오답 · 숙제 공유">
+    <button type="button" id="loginBtn" class="tool" aria-label="로그인하고 기록 남기기"><span class="tool-ico" aria-hidden="true">👤</span><span id="loginLbl">로그인·기록</span></button>
+    <button type="button" id="wrongBtn" class="tool" aria-label="오답노트 열기"><span class="tool-ico" aria-hidden="true">📕</span><span id="wrongLbl">오답</span><span class="badge" id="wrongBadge" hidden>0</span></button>
+    <button type="button" id="todayShareBtn" class="tool tool-share" aria-label="오늘 연습 공유하기"><span class="tool-ico" aria-hidden="true">📋</span><span id="todayShareLbl">오늘 공유</span></button>
+  </div>
+
   <main class="stage">
     <button type="button" id="bigBtn" class="big" data-state="idle" aria-label="시작">
       <span class="big-ico" id="bigIco" aria-hidden="true">🎙️</span>
       <span class="big-lbl" id="bigLbl">시작</span>
       <span class="big-sub" id="bigSub" aria-hidden="true"></span>
     </button>
+
+    <section class="fix" id="fixCard" aria-live="polite" aria-label="실시간 교정" hidden>
+      <div class="fix-top" id="fixTopOrig">
+        <span class="fix-k" id="fixOrigK">✏️ 내가 한 말</span>
+        <span class="fix-mode" id="fixMode"></span>
+      </div>
+      <div class="fix-orig" id="fixOrig"></div>
+      <div class="fix-top fix-top-good">
+        <span class="fix-k fix-k-good" id="fixGoodK">✅ 자연스럽게</span>
+        <button type="button" class="fix-listen" id="fixListenBtn" aria-label="자연스러운 표현 듣기">🔊 듣기</button>
+      </div>
+      <div class="fix-good" id="fixGood"></div>
+      <div class="fix-tip" id="fixTip"></div>
+    </section>
 
     <div class="microw" id="micRow" role="group" aria-label="말하는 언어 고르기" hidden>
       <button type="button" class="mic" id="micKo" data-mic="ko" aria-pressed="false"><svg class="mic-flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" rx="3" fill="#fff"/><g transform="translate(15 10)"><circle r="5" fill="#cd2e3a"/><path d="M-5 0a5 5 0 0 0 5 5 2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5 5 5 0 0 0-5 5z" fill="#0047a0"/></g><g stroke="#141414" stroke-width="1.15" stroke-linecap="round"><g transform="translate(5 4.3) rotate(-34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g><g transform="translate(25 4.3) rotate(34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g><g transform="translate(5 15.7) rotate(34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g><g transform="translate(25 15.7) rotate(-34)"><line x1="-2.3" y1="-1.5" x2="2.3" y2="-1.5"/><line x1="-2.3" y1="0" x2="2.3" y2="0"/><line x1="-2.3" y1="1.5" x2="2.3" y2="1.5"/></g></g></svg><span id="micKoLbl">한국어로 말하기</span></button>
@@ -83,7 +103,68 @@
     </div>
   </div>
 </div>
+<div class="sheet" id="profileSheet" role="dialog" aria-modal="true" aria-labelledby="profileTitle" hidden>
+  <div class="sheet-card wide prof-card">
+    <button type="button" class="sheet-x" id="profileCloseBtn" aria-label="닫기">✕</button>
+    <div class="sheet-ico" aria-hidden="true">👤</div>
+    <h2 class="sheet-title" id="profileTitle">로그인하고 기록 남기기</h2>
+    <p class="sheet-lead" id="profileLead"></p>
+
+    <div id="profileStepLogin">
+      <button type="button" id="googleLoginBtn" class="sheet-btn google"><span class="g-ico" aria-hidden="true">G</span> <span id="googleLoginLbl">구글 로그인</span></button>
+      <p class="prof-note" id="profNote"></p>
+    </div>
+
+    <form id="profileForm" novalidate hidden>
+      <div class="prof-mail" id="profileEmail"></div>
+      <label class="prof-label" id="profileNameLabel" for="profileName">이름</label>
+      <input class="prof-input" id="profileName" type="text" maxlength="20" placeholder="예: 성헌" autocomplete="name" enterkeyhint="next">
+      <div class="prof-label" id="profileOrgLabel">소속</div>
+      <div class="chiprow" id="orgChips" role="group" aria-label="소속 빠른 선택">
+        <button type="button" class="chip" data-org="코리언클릭" aria-pressed="false">코리언클릭</button>
+        <button type="button" class="chip" data-org="개인" aria-pressed="false">개인</button>
+        <button type="button" class="chip" data-org="__custom" aria-pressed="false">직접 입력</button>
+      </div>
+      <input class="prof-input" id="profileOrgCustom" type="text" maxlength="24" placeholder="학원·학교·회사 이름을 적어 주세요" hidden autocomplete="organization" enterkeyhint="done">
+      <button type="submit" class="sheet-btn primary" id="profileSaveBtn">저장하고 시작</button>
+    </form>
+
+    <div id="profileStepDone" hidden>
+      <div class="prof-who" id="profileWho"></div>
+      <div class="prof-stats" id="profileStats"></div>
+      <div class="prof-actions">
+        <button type="button" class="sheet-btn" id="profileEditBtn">이름·소속 바꾸기</button>
+        <button type="button" class="sheet-btn" id="profileLogoutBtn">로그아웃</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="wrongSheet" role="dialog" aria-modal="true" aria-labelledby="wrongTitle" hidden>
+  <div class="sheet-card wide wrong-card">
+    <div class="wrong-head">
+      <h2 class="sheet-title" id="wrongTitle">📕 오답노트</h2>
+      <button type="button" class="sheet-x static" id="wrongCloseBtn" aria-label="닫기">✕</button>
+    </div>
+    <div class="growth" id="growthBox">
+      <div class="growth-title" id="growthTitle">📈 내 향상 추이</div>
+      <div class="growth-grid">
+        <div class="gcell"><div class="gnum" id="gTotal">0</div><div class="glbl" id="gTotalLbl">총 연습</div></div>
+        <div class="gcell"><div class="gnum" id="gToday">0</div><div class="glbl" id="gTodayLbl">오늘 연습</div></div>
+        <div class="gcell"><div class="gnum" id="gRate">0%</div><div class="glbl" id="gRateLbl">오답률</div></div>
+        <div class="gcell"><div class="gnum" id="gTrend">→ 유지</div><div class="glbl" id="gTrendSub"></div></div>
+      </div>
+    </div>
+    <div class="wrong-list" id="wrongList"></div>
+    <div class="wrong-foot">
+      <button type="button" class="sheet-btn primary" id="wrongShareBtn">📋 오늘 연습 공유(복사)</button>
+      <button type="button" class="sheet-btn" id="wrongDoneBtn">닫기</button>
+    </div>
+    <pre class="share-pre" id="sharePreview" hidden></pre>
+  </div>
+</div>
 <script src="./beacon.js?v=8" defer></script>
-<script src="./app.js?v=11" defer></script>
+<script src="./fb.js?v=1" defer></script>
+<script src="./app.js?v=12" defer></script>
 </body>
 </html>
