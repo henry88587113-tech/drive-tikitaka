@@ -30,6 +30,65 @@
   const DEFAULT_RATE = 0.8;
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0E}\u{FE0F}\u{200D}\u{20E3}]/gu;
 
+  /* ───────────────────────── 현재 한국 시각 (Asia/Seoul) — 2026-12-26 ─────────────────────────
+   * "오늘 무슨 요일이야?"에 날짜·요일을 모른다고 답하던 문제 수리.
+   *  · AI 지시문 끝에 [CURRENT TIME] 블록을 매 요청마다 붙이고(LLM)
+   *  · 오늘/내일/어제 요일·날짜·시각을 묻는 짧은 말은 로컬 규칙으로 바로 답한다(무료·429·오프라인에서도 정확).
+   */
+  const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+  const KST_WD_KO = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+  const KST_WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const KST_MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function kstNow(nowMs, offsetDays) {
+    const base = typeof nowMs === 'number' ? nowMs : Date.now();
+    const d = new Date(base + KST_OFFSET_MS + (offsetDays || 0) * 86400000);
+    const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, day = d.getUTCDate(), wd = d.getUTCDay();
+    const hh = d.getUTCHours(), mi = d.getUTCMinutes(), h12 = hh % 12 || 12;
+    return {
+      y, m, day, wd, hh, mi,
+      iso: y + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0'),
+      ko: y + '년 ' + m + '월 ' + day + '일 ' + KST_WD_KO[wd],
+      en: KST_WD_EN[wd] + ', ' + KST_MON_EN[m - 1] + ' ' + day + ', ' + y,
+      time_ko: (hh < 12 ? '오전 ' : '오후 ') + h12 + '시 ' + String(mi).padStart(2, '0') + '분',
+      time_en: String(hh).padStart(2, '0') + ':' + String(mi).padStart(2, '0'),
+    };
+  }
+  function kstPromptBlock(nowMs) {
+    const n = kstNow(nowMs, 0);
+    return [
+      '[CURRENT TIME — 현재 한국 시각 · Asia/Seoul, UTC+9]',
+      '오늘은 ' + n.ko + ' (' + n.iso + '), 지금 시각은 ' + n.time_ko + ' (' + n.time_en + ' KST)입니다.',
+      'English: today is ' + n.en + ' (' + n.iso + '), current time ' + n.time_en + ' KST.',
+      "- When the driver asks today's date, what day of the week it is, the time, or tomorrow/yesterday/this week, answer with exactly this value, in the SAME language the driver used: 한국어 질문이면 '오늘은 " + n.ko + "이에요', English question → 'Today is " + n.en + ".'. For tomorrow/yesterday, count from this date. Never say you do not know the date and never guess a different weekday.",
+    ].join('\n');
+  }
+  const DATE_QUESTION_RES = [
+    /(오늘|내일|어제|지금|모레)\s*(은|는|이)?\s*(무슨\s*(요일|날짜|날)|며칠|몇\s*(일|요일|시|월|날))/,
+    /(무슨\s*요일(?!\s*(?:을|를)?\s*좋아)|요일이\s*(야|에요|예요|뭐)|며칠이(야|에요|예요)|오늘\s*날짜|날짜가\s*(뭐|몇)|지금\s*몇\s*시)/,
+    /\b(what\s+day|which\s+day|what('|’)?s\s+(the\s+)?date|what\s+is\s+(the\s+)?date|today('|’)?s\s+date|what\s+time\s+is\s+it|what\s+date)\b/i,
+  ];
+  function isDateQuestion(text) {
+    const s = String(text || '').trim();
+    if (!s || s.length > 80) return false;
+    return DATE_QUESTION_RES.some((re) => re.test(s));
+  }
+  /** 오늘/내일/어제 날짜·요일·시각 질문을 로컬 규칙으로 정확히 답한다 (ko/en/mixed) */
+  function buildDateReply(text, modeName, nowMs) {
+    const s = String(text || '');
+    let off = 0;
+    if (/내일|tomorrow/i.test(s)) off = 1;
+    else if (/어제|yesterday/i.test(s)) off = -1;
+    const askTime = /(몇\s*시|몇시|what\s+time|지금.*시)/i.test(s);
+    const n = kstNow(nowMs, off);
+    const koLabel = off === 1 ? '내일은' : off === -1 ? '어제는' : '오늘은';
+    const enLabel = off === 1 ? 'Tomorrow is' : off === -1 ? 'Yesterday was' : 'Today is';
+    const ko = koLabel + ' ' + n.ko + '이에요.' + (askTime ? ' 지금 시간은 ' + n.time_ko + '이에요.' : '');
+    const en = enLabel + ' ' + n.en + ' (Korea time).' + (askTime ? " It's " + n.time_en + ' (Korea time).' : '');
+    if (modeName === 'en') return en;
+    if (modeName === 'mixed') return ko + ' ' + en;
+    return ko;
+  }
+
   /* ───────────────────────── UI 문구 ───────────────────────── */
   const UI = {
     ko: {
@@ -803,7 +862,7 @@
       lang: isMixed ? lang : mode,
       maxTokens: isMixed ? 480 : 360,
       temperature: 0.65,
-      systemPrompt: isMixed ? SYSTEM_PROMPT.mixed : SYSTEM_PROMPT[mode],
+      systemPrompt: (isMixed ? SYSTEM_PROMPT.mixed : SYSTEM_PROMPT[mode]) + '\n\n' + kstPromptBlock(),
       messages: history.slice(-12).map((m) => ({ role: m.role, content: m.content })),
     };
     if (isMixed) body.outputMode = 'raw'; // 한+영: 지시문 그대로(기본 JSON 계약 미부착 · 우리 mixed 지시문 끝에 {"reply"} JSON 출력을 직접 지시)
@@ -1031,6 +1090,18 @@
     setState('thinking');
     setSubtitle('user', said);
     if (!said) { submitting = false; beginListening(sid); return; }
+    // 오늘/내일/어제 날짜·요일·시각 질문은 로컬 규칙으로 즉시 정확히 답한다 (LLM·429·오프라인에서도)
+    if (isDateQuestion(said)) {
+      const localDateReply = buildDateReply(said, mode);
+      history.push({ role: 'user', content: said });
+      history.push({ role: 'assistant', content: localDateReply });
+      if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+      stats.tutorOk += 1;
+      lastReply = localDateReply;
+      submitting = false;
+      speakAndContinue(localDateReply, sid).catch(() => {});
+      return;
+    }
     history.push({ role: 'user', content: said });
     const reply = await fetchTutor();
     if (sid !== sessionId || ep !== epoch) return;
@@ -1415,6 +1486,9 @@
     splitByLang(text) { return splitByLang(text); },
     softenStiff(text) { return softenStiff(text); },
     systemPrompt(m) { return SYSTEM_PROMPT[m] || ''; },
+    kstPromptBlock() { return kstPromptBlock(); },
+    isDateQuestion(text) { return isDateQuestion(text); },
+    buildDateReply(text, m) { return buildDateReply(text, m || mode); },
   };
 
   /* ───────────────────────── 시작 ───────────────────────── */

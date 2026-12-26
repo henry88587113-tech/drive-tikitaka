@@ -29,8 +29,9 @@
 - **AI 대화**: `POST https://younggo-voice-api.vercel.app/api/tutor` (무료 트랙: Groq `gpt-oss-120b` → `gpt-oss-20b` → Gemini 무료). `한+영` 모드는 전용 한+영 지시문 + `outputMode: "raw"`(지시문 끝에 `{"reply": ...}` JSON 출력을 직접 지시)로 보냅니다.
 - **성우 음성**: `GET https://younggo-voice-api.vercel.app/api/tts` (Edge-TTS, ko=`ko-KR-SunHiNeural` / en=`en-US-JennyNeural`, 속도 `-20%`(0.8x) / `+0%`(1.0x) / `-25%`(0.75x)). `한+영` 모드는 대답을 한글/영문 조각으로 나누어 조각마다 맞는 목소리로 재생(병렬 요청).
 - **음성 인식**: 브라우저 `SpeechRecognition`(`ko-KR` / `en-US`, continuous + interim). `한+영` 모드는 선택한 마이크 버튼의 언어 하나로 듣습니다(웹 API 한계 — 한 번에 한 로케일).
+- **오늘 날짜·요일 (2026-12-26 · sw v11)**: AI 지시문 끝에 현재 한국 시각(`Asia/Seoul`, UTC+9) `[CURRENT TIME]` 블록을 매 요청마다 붙이고, `오늘 무슨 요일이야?`·`오늘 며칠이야?`·`What day is today?` 같은 짧은 날짜·요일·시각 질문(내일/어제 포함)은 로컬 규칙(`isDateQuestion`·`buildDateReply`, ko/en/mixed)으로 LLM 없이 바로 답합니다 — 예: `오늘은 2026년 12월 26일 토요일이에요.` / `Today is Saturday, December 26, 2026 (Korea time).`
 - **폴백**: 성우 서버가 실패하면 브라우저 내장 `speechSynthesis`로 자동 전환 — 절대 침묵 멈춤 없음
-- **PWA**: `manifest.json`(`한영 입트임 · 한국어·영어 말하기 훈련` / short_name `한영 입트임`) · `sw.js`(앱 셸 캐시 v9) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
+- **PWA**: `manifest.json`(`한영 입트임 · 한국어·영어 말하기 훈련` / short_name `한영 입트임`) · `sw.js`(앱 셸 캐시 v11) · `icon-192/512.png` · `icon-maskable-512.png` · 1탭 `📲 앱 설치`(`beforeinstallprompt`)
 - **방문·설치 카운터** (`beacon.js`, playon-academy Firestore REST · Firebase SDK 없음): `site_visits/drive_tikitaka` · `live_activity`(visit · start_click · install_click · share_click · leave) · `app_installs` + `app_stats/drive_tikitaka`(appinstalled · standalone) · `?from=` 유입 꼬리표. QA 봇·자동화·`?me=1` 제외.
 
 ## 한계
